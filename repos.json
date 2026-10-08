@@ -1,0 +1,15 @@
+{
+  "repos": [
+    { "name": "TVP", "path": "C:/Users/Jxri/tilaajavastuupaketti" },
+    { "name": "Epic Scape", "path": "C:/Users/Jxri/epic scape" },
+    { "name": "Epic Scape Admin", "path": "C:/Users/Jxri/EpicScapeAdmin" },
+    { "name": "ES-Email", "path": "C:/Users/Jxri/ES-Email" },
+    { "name": "Trotten", "path": "C:/Users/Jxri/Trotten" },
+    { "name": "Krasis", "path": "C:/Users/Jxri/Krasis" },
+    { "name": "Obscurium", "path": "C:/Users/Jxri/Obscurium" },
+    { "name": "Kantelut", "path": "C:/Users/Jxri/Kantelut" },
+    { "name": "CMX", "path": "C:/Users/Jxri/CMX" },
+    { "name": "Stockman", "path": "C:/Users/Jxri/Stockman" },
+    { "name": "Capone", "path": "C:/Users/Jxri/capone" }
+  ]
+}

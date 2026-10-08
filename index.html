@@ -596,6 +596,7 @@
   <span class="save-status" id="saveStatus"></span>
   <div class="spacer"></div>
 
+  <button class="hdr-btn" id="diaryBtn" onclick="openDiary()" title="Päiväkirja"><i data-lucide="notebook-pen"></i></button>
   <button class="hdr-btn" id="calHeaderBtn" onclick="openCalendar()" title="Kalenteri"><i data-lucide="calendar-days"></i></button>
   <button class="hdr-btn" id="archBtn" onclick="toggleArchView()" title="Arkisto"><i data-lucide="archive"></i></button>
   <button class="hdr-btn" id="filterBtn" onclick="toggleFilterPanel()" title="Hae / Suodata"><i data-lucide="search"></i></button>
@@ -821,6 +822,26 @@
     <div class="cal-weekdays" id="calWeekdays"></div>
     <div class="cal-grid" id="calGrid"></div>
     <div id="calDayNotes"></div>
+  </div>
+</div>
+
+<!-- ── DIARY OVERLAY ── -->
+<div class="overlay hidden" id="diaryOverlay" onclick="diaryOverlayClick(event)">
+  <div class="modal" style="max-width:680px;max-height:88vh;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-shrink:0">
+      <div class="modal-title" style="margin-bottom:0;display:flex;align-items:center;gap:8px">
+        <i data-lucide="notebook-pen"></i> Päiväkirja
+        <span id="diaryDate" style="font-size:13px;font-weight:400;color:var(--muted)"></span>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <label class="btn btn-ghost btn-sm" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">
+          <i data-lucide="upload" style="width:14px;height:14px"></i> Lataa today.json
+          <input type="file" accept=".json" id="diaryFileInput" class="hidden" onchange="loadDiaryFile(event)">
+        </label>
+        <button onclick="closeDiary()" style="background:none;border:none;color:var(--muted);cursor:pointer;display:flex;align-items:center;padding:2px"><i data-lucide="x" style="width:18px;height:18px"></i></button>
+      </div>
+    </div>
+    <div id="diaryContent" style="overflow-y:auto;flex:1;min-height:0"></div>
   </div>
 </div>
 
@@ -2697,6 +2718,103 @@ if (cfg.gistId && !cfg.gists) {
   saveCfg();
 }
 lucide.createIcons();
+// ── PÄIVÄKIRJA ──
+let diaryData = null
+
+function openDiary() {
+  document.getElementById('diaryBtn').classList.add('active')
+  document.getElementById('diaryOverlay').classList.remove('hidden')
+  lucide.createIcons()
+  renderDiary()
+}
+function closeDiary() {
+  document.getElementById('diaryBtn').classList.remove('active')
+  document.getElementById('diaryOverlay').classList.add('hidden')
+}
+function diaryOverlayClick(e) { if (e.target === document.getElementById('diaryOverlay')) closeDiary() }
+
+function loadDiaryFile(e) {
+  const file = e.target.files[0]
+  if (!file) return
+  const reader = new FileReader()
+  reader.onload = (ev) => {
+    try {
+      diaryData = JSON.parse(ev.target.result)
+      renderDiary()
+    } catch { alert('Virheellinen JSON-tiedosto') }
+  }
+  reader.readAsText(file)
+  e.target.value = ''
+}
+
+function renderDiary() {
+  const el = document.getElementById('diaryContent')
+  const dateEl = document.getElementById('diaryDate')
+  if (!diaryData) {
+    dateEl.textContent = ''
+    el.innerHTML = `<div style="color:var(--muted);text-align:center;padding:48px 20px;font-size:14px">
+      <div style="margin-bottom:10px;opacity:.5"><i data-lucide="notebook-pen" style="width:32px;height:32px"></i></div>
+      Lataa <code>today.json</code> nähdäksesi päivän yhteenvedon.<br>
+      <span style="font-size:12px;margin-top:8px;display:block">Aja terminaalissa: <code>node today.mjs --save</code></span>
+    </div>`
+    lucide.createIcons()
+    return
+  }
+  dateEl.textContent = diaryData.date
+  const active = diaryData.repos.filter(r => !r.error && (r.commits.length || r.status.length))
+  const quiet  = diaryData.repos.filter(r => !r.error && !r.commits.length && !r.status.length)
+  const errors = diaryData.repos.filter(r => r.error)
+  const total  = active.reduce((n, r) => n + r.commits.length, 0)
+
+  let html = `<div style="font-size:12px;color:var(--muted);margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
+    ${total} committia · ${active.filter(r => r.commits.length).length}/${diaryData.repos.length} repossa aktiivisia
+  </div>`
+
+  for (const r of active) {
+    const hasCommits = r.commits.length > 0
+    html += `<div style="margin-bottom:20px">
+      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:8px">
+        <span style="font-weight:600;font-size:14px">${r.name}</span>
+        ${hasCommits ? `<span style="font-size:12px;color:var(--muted)">${r.commits.length} committia</span>` : ''}
+        ${r.stat ? `<span style="font-size:11px;color:var(--muted);margin-left:auto">${r.stat.trim()}</span>` : ''}
+      </div>`
+    if (hasCommits) {
+      html += `<div style="display:flex;flex-direction:column;gap:4px">`
+      for (const c of r.commits) {
+        html += `<div style="display:flex;gap:8px;font-size:13px;line-height:1.4">
+          <code style="color:var(--muted);font-size:11px;flex-shrink:0;padding-top:1px">${c.hash}</code>
+          <span>${c.message}</span>
+        </div>`
+      }
+      html += `</div>`
+    }
+    if (r.areas && r.areas.length) {
+      html += `<div style="margin-top:6px;font-size:11px;color:var(--muted)">${r.areas.map(a => `${a.area} (${a.files})`).join(' · ')}</div>`
+    }
+    if (r.status.length) {
+      html += `<div style="margin-top:8px;padding:8px 10px;background:var(--surface2);border-radius:6px;font-size:12px">
+        <span style="color:var(--muted)">Keskeneräistä:</span>
+        ${r.status.slice(0, 5).map(s => `<div style="color:var(--warning);margin-top:3px">${s}</div>`).join('')}
+        ${r.status.length > 5 ? `<div style="color:var(--muted);margin-top:2px">+${r.status.length - 5} muuta</div>` : ''}
+      </div>`
+    }
+    html += `</div>`
+  }
+
+  if (quiet.length) {
+    html += `<div style="font-size:12px;color:var(--muted);margin-top:4px">Hiljaiset: ${quiet.map(r => r.name).join(', ')}</div>`
+  }
+  if (errors.length) {
+    html += `<div style="margin-top:12px">`
+    for (const r of errors) {
+      html += `<div style="font-size:12px;color:var(--danger)">${r.name}: ${r.error}</div>`
+    }
+    html += `</div>`
+  }
+  el.innerHTML = html
+  lucide.createIcons()
+}
+
 renderLabelBar();
 applyLabelVisibility();
 applyDeadlineVisibility();
