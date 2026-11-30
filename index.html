@@ -361,8 +361,14 @@
       resize: none; font-family: inherit; box-sizing: border-box;
       flex: 1; min-height: 0;
     }
-    .notes-panel .card { cursor: pointer; }
+    .notes-panel .card { cursor: pointer; padding: 8px 10px; }
     .notes-panel .card.selected-note { border-color: var(--accent); background: rgba(255,255,255,.04); }
+    .panel-card-row { display: flex; align-items: center; gap: 6px; padding-left: 8px; }
+    .panel-card-title { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .panel-star { color: #3a3a3a; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; padding: 2px; border-radius: 3px; transition: color .12s; }
+    .panel-star:hover { color: #f5c518; }
+    .panel-star.starred { color: #f5c518; }
+    .panel-star.starred svg { fill: #f5c518 !important; stroke: #f5c518 !important; }
     .postit-capture-foot {
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 2px;
@@ -1169,8 +1175,8 @@ async function doSetup() {
 function finishSetup() {
   document.getElementById('setupOverlay').classList.add('hidden');
   loadFromGist().then(() => {
-
-      render();
+    migrateNoteTitles();
+    render();
   });
 }
 
@@ -1247,7 +1253,7 @@ function render() {
   if (fActive.length === 0) {
     html += '<div class="empty">Ei lappuja. Lisää uusi.</div>';
   } else {
-    fActive.forEach(p => { html += card(p, 'list'); });
+    fActive.forEach(p => { html += card(p, 'panel'); });
   }
   html += '</div>';
 
@@ -1367,6 +1373,18 @@ function card(p, mode) {
 <button class="btn btn-ghost btn-sm" onclick="copyCard('${p.id}',event)" style="display:inline-flex;align-items:center" title="Kopioi sisältö"><i data-lucide="clipboard"></i></button>
       <button class="btn btn-ghost btn-sm" onclick="openAi('${p.id}',event)" style="display:inline-flex;align-items:center" title="AI-toiminnot"><i data-lucide="sparkles"></i></button>
       ${calBtn}
+    </div>`;
+  }
+
+  if (mode === 'panel') {
+    return `<div class="card" id="c-${p.id}" onclick="selectNote('${p.id}')">
+      ${p.color ? `<div class="card-stripe" style="background:${p.color}"></div>` : ''}
+      <div class="panel-card-row">
+        <span class="panel-card-title">${esc(p.title)}</span>
+        <span class="panel-star${p.starred ? ' starred' : ''}" onclick="togglePanelStar('${p.id}',event)" title="${p.starred ? 'Poista tähti' : 'Merkitse tähdellä'}">
+          <i data-lucide="star" style="width:13px;height:13px"></i>
+        </span>
+      </div>
     </div>`;
   }
 
@@ -2349,6 +2367,34 @@ function selectNote(id) {
   document.getElementById('postitDesc').focus();
 }
 
+function togglePanelStar(id, e) {
+  e.stopPropagation();
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+  p.starred = !p.starred;
+  triggerSave();
+  render();
+  if (selectedNoteId === id) {
+    const el = document.getElementById('c-' + id);
+    if (el) el.classList.add('selected-note');
+  }
+}
+
+function migrateNoteTitles() {
+  let changed = false;
+  projects.forEach(p => {
+    if (!p.desc && p.title) {
+      const words = p.title.trim().split(/\s+/);
+      if (words.length > 4) {
+        p.title = words.slice(0, 4).join(' ');
+        p.desc  = words.slice(4).join(' ');
+        changed = true;
+      }
+    }
+  });
+  if (changed) triggerSave();
+}
+
 function newNote() {
   selectedNoteId = null;
   document.getElementById('postitTitle').value = '';
@@ -2860,6 +2906,7 @@ if (!cfg.token || !cfg.gistId) {
   document.getElementById('setupOverlay').classList.remove('hidden');
 } else {
   loadFromGist().then(() => {
+    migrateNoteTitles();
     render();
   });
 }
