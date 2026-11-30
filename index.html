@@ -631,7 +631,6 @@
   <span class="save-status" id="saveStatus"></span>
   <div class="spacer"></div>
 
-  <button class="hdr-btn" id="diaryBtn" onclick="openDiary()" title="Päiväkirja"><i data-lucide="notebook-pen"></i></button>
   <button class="hdr-btn" id="calHeaderBtn" onclick="openCalendar()" title="Kalenteri"><i data-lucide="calendar-days"></i></button>
   <button class="hdr-btn" id="archBtn" onclick="toggleArchView()" title="Arkisto"><i data-lucide="archive"></i></button>
   <button class="hdr-btn" id="filterBtn" onclick="toggleFilterPanel()" title="Hae / Suodata"><i data-lucide="search"></i></button>
@@ -726,7 +725,11 @@
       </div>
       <div class="postit-capture-foot" style="flex-shrink:0">
         <span class="postit-capture-hint">⌘ Enter ↵</span>
-        <button class="btn btn-ghost btn-sm" onclick="quickPostit()" style="font-size:12px" id="saveNoteBtn">Tallenna</button>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-danger btn-sm hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn" style="font-size:12px">Poista</button>
+          <button class="btn btn-ghost btn-sm hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn" style="font-size:12px">Arkistoi</button>
+          <button class="btn btn-ghost btn-sm" onclick="quickPostit()" style="font-size:12px" id="saveNoteBtn">Tallenna</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1051,6 +1054,7 @@ let editingId = null;
 let mStarred = false;
 let mColor = '';
 let dragId = null;
+let wasDragging = false;
 
 // ── GIST STORAGE ───────────────────────────────────────────────────────────
 
@@ -1377,9 +1381,13 @@ function card(p, mode) {
   }
 
   if (mode === 'panel') {
-    return `<div class="card" id="c-${p.id}" onclick="selectNote('${p.id}')">
+    return `<div class="card" id="c-${p.id}" draggable="true"
+      ondragstart="dStart(event,'${p.id}')" ondragend="dEnd(event)"
+      ondragover="cOver(event,'${p.id}')" ondrop="cDrop(event,'${p.id}')"
+      onclick="panelCardClick('${p.id}')">
       ${p.color ? `<div class="card-stripe" style="background:${p.color}"></div>` : ''}
       <div class="panel-card-row">
+        <i data-lucide="grip-vertical" style="width:12px;height:12px;color:var(--border);flex-shrink:0"></i>
         <span class="panel-card-title">${esc(p.title)}</span>
         <span class="panel-star${p.starred ? ' starred' : ''}" onclick="togglePanelStar('${p.id}',event)" title="${p.starred ? 'Poista tähti' : 'Merkitse tähdellä'}">
           <i data-lucide="star" style="width:13px;height:13px"></i>
@@ -1410,7 +1418,14 @@ function dStart(e, id) {
 function dEnd(e) {
   document.querySelectorAll('.card').forEach(c => c.classList.remove('dragging','drag-over'));
   document.querySelectorAll('.k-cards').forEach(c => c.classList.remove('drag-over'));
+  wasDragging = dragId !== null;
   dragId = null;
+  setTimeout(() => { wasDragging = false; }, 60);
+}
+
+function panelCardClick(id) {
+  if (wasDragging) return;
+  selectNote(id);
 }
 function cOver(e, id) {
   if (!dragId || dragId === id) return;
@@ -2360,6 +2375,8 @@ function selectNote(id) {
   document.getElementById('postitTitle').value = p.title || '';
   document.getElementById('postitDesc').value  = p.desc  || '';
   document.getElementById('newNoteBtn').classList.remove('hidden');
+  document.getElementById('deleteNoteBtn').classList.remove('hidden');
+  document.getElementById('archiveNoteBtn').classList.remove('hidden');
   lucide.createIcons();
   document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
   const el = document.getElementById('c-' + id);
@@ -2400,8 +2417,39 @@ function newNote() {
   document.getElementById('postitTitle').value = '';
   document.getElementById('postitDesc').value  = '';
   document.getElementById('newNoteBtn').classList.add('hidden');
+  document.getElementById('deleteNoteBtn').classList.add('hidden');
+  document.getElementById('archiveNoteBtn').classList.add('hidden');
   document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
   document.getElementById('postitTitle').focus();
+}
+
+function deleteCurrentNote() {
+  if (!selectedNoteId) return;
+  if (!confirm('Poista muistio pysyvästi?')) return;
+  projects = projects.filter(x => x.id !== selectedNoteId);
+  selectedNoteId = null;
+  document.getElementById('postitTitle').value = '';
+  document.getElementById('postitDesc').value  = '';
+  document.getElementById('newNoteBtn').classList.add('hidden');
+  document.getElementById('deleteNoteBtn').classList.add('hidden');
+  document.getElementById('archiveNoteBtn').classList.add('hidden');
+  triggerSave(); render();
+  toast('Poistettu!');
+}
+
+function archiveCurrentNote() {
+  if (!selectedNoteId) return;
+  const p = projects.find(x => x.id === selectedNoteId);
+  if (!p) return;
+  p.archived = true;
+  selectedNoteId = null;
+  document.getElementById('postitTitle').value = '';
+  document.getElementById('postitDesc').value  = '';
+  document.getElementById('newNoteBtn').classList.add('hidden');
+  document.getElementById('deleteNoteBtn').classList.add('hidden');
+  document.getElementById('archiveNoteBtn').classList.add('hidden');
+  triggerSave(); render();
+  toast('Arkistoitu!');
 }
 
 function quickPostit() {
@@ -2806,13 +2854,11 @@ lucide.createIcons();
 let diaryData = null
 
 function openDiary() {
-  document.getElementById('diaryBtn').classList.add('active')
   document.getElementById('diaryOverlay').classList.remove('hidden')
   lucide.createIcons()
   renderDiary()
 }
 function closeDiary() {
-  document.getElementById('diaryBtn').classList.remove('active')
   document.getElementById('diaryOverlay').classList.add('hidden')
 }
 function diaryOverlayClick(e) { if (e.target === document.getElementById('diaryOverlay')) closeDiary() }
