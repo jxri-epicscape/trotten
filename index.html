@@ -26,7 +26,8 @@
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: var(--bg);
       color: var(--text);
-      min-height: 100vh;
+      height: 100vh; overflow: hidden;
+      display: flex; flex-direction: column;
     }
 
     /* ── HEADER ── */
@@ -36,6 +37,7 @@
       border-bottom: 1px solid var(--border);
       padding: 10px 20px;
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      flex-shrink: 0;
     }
     .header-title { font-size: 17px; font-weight: 700; margin-right: 4px; }
     .spacer { flex: 1; }
@@ -311,7 +313,7 @@
 
     /* ── APP LAYOUT ── */
     .app-body {
-      display: flex; gap: 0; height: calc(100vh - 54px); overflow: hidden;
+      display: flex; gap: 0; flex: 1; overflow: hidden; min-height: 0;
     }
     .notes-panel {
       width: 280px; min-width: 220px; max-width: 340px;
@@ -327,15 +329,19 @@
       max-width: 100%; margin-left: 0; margin-right: 0;
     }
     .capture-panel {
-      flex: 1; overflow-y: auto;
+      flex: 1; overflow: hidden;
       display: flex; flex-direction: column;
       padding: 16px 20px;
     }
 
     /* ── POSTIT CAPTURE ── */
     .postit-capture {
-      max-width: 100%; margin: 0 0 16px;
+      max-width: 100%; margin: 0;
       display: flex; flex-direction: column; gap: 6px;
+      flex: 1; min-height: 0;
+    }
+    .postit-field-desc {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
     }
     .postit-field {
       background: var(--surface);
@@ -352,8 +358,11 @@
     .postit-desc-input {
       width: 100%; padding: 10px 16px; font-size: 14px; line-height: 1.55;
       background: none; border: none; color: var(--text); outline: none;
-      resize: none; font-family: inherit; box-sizing: border-box; min-height: 220px;
+      resize: none; font-family: inherit; box-sizing: border-box;
+      flex: 1; min-height: 0;
     }
+    .notes-panel .card { cursor: pointer; }
+    .notes-panel .card.selected-note { border-color: var(--accent); background: rgba(255,255,255,.04); }
     .postit-capture-foot {
       display: flex; align-items: center; justify-content: space-between;
       padding: 0 2px;
@@ -485,6 +494,7 @@
       border-bottom: 1px solid var(--border);
       padding: 10px 16px;
       display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      flex-shrink: 0;
     }
     .filter-panel .search { width: 180px; }
 
@@ -693,19 +703,24 @@
 <div class="app-body">
   <div class="notes-panel" id="main"></div>
   <div class="capture-panel">
+    <div id="newNoteBtn" class="hidden" style="margin-bottom:8px;flex-shrink:0">
+      <button class="btn btn-ghost btn-sm" onclick="newNote()" style="display:inline-flex;align-items:center;gap:6px">
+        <i data-lucide="plus"></i> Uusi muistio
+      </button>
+    </div>
     <div class="postit-capture">
-      <div class="postit-field">
+      <div class="postit-field" style="flex-shrink:0">
         <input type="text" id="postitTitle" class="postit-title-input"
           onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('postitDesc').focus()}"
           onpaste="handleTitlePaste(event)">
       </div>
-      <div class="postit-field">
+      <div class="postit-field postit-field-desc">
         <textarea id="postitDesc" class="postit-desc-input"
           onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter')quickPostit()"></textarea>
       </div>
-      <div class="postit-capture-foot">
+      <div class="postit-capture-foot" style="flex-shrink:0">
         <span class="postit-capture-hint">⌘ Enter ↵</span>
-        <button class="btn btn-ghost btn-sm" onclick="quickPostit()" style="font-size:12px">Tallenna</button>
+        <button class="btn btn-ghost btn-sm" onclick="quickPostit()" style="font-size:12px" id="saveNoteBtn">Tallenna</button>
       </div>
     </div>
   </div>
@@ -1355,9 +1370,10 @@ function card(p, mode) {
     </div>`;
   }
 
+  const topClick = mode === 'list' ? `onclick="selectNote('${p.id}');event.stopPropagation()"` : '';
   return `<div class="card" id="c-${p.id}" ${drag} ${dov}>
     ${p.color ? `<div class="card-stripe" style="background:${p.color}"></div>` : ''}
-    <div class="card-top">
+    <div class="card-top" ${topClick}>
       <div class="${tCls}">${esc(p.title)}</div>
     </div>
     ${p.desc ? `<div class="card-desc">${renderDesc(p)}</div>` : ''}
@@ -2317,12 +2333,54 @@ function handleTitlePaste(e) {
   if (desc) descEl.focus();
 }
 
+let selectedNoteId = null;
+
+function selectNote(id) {
+  selectedNoteId = id;
+  const p = projects.find(x => x.id === id);
+  if (!p) return;
+  document.getElementById('postitTitle').value = p.title || '';
+  document.getElementById('postitDesc').value  = p.desc  || '';
+  document.getElementById('newNoteBtn').classList.remove('hidden');
+  lucide.createIcons();
+  document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
+  const el = document.getElementById('c-' + id);
+  if (el) el.classList.add('selected-note');
+  document.getElementById('postitDesc').focus();
+}
+
+function newNote() {
+  selectedNoteId = null;
+  document.getElementById('postitTitle').value = '';
+  document.getElementById('postitDesc').value  = '';
+  document.getElementById('newNoteBtn').classList.add('hidden');
+  document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
+  document.getElementById('postitTitle').focus();
+}
+
 function quickPostit() {
   const titleEl = document.getElementById('postitTitle');
   const descEl  = document.getElementById('postitDesc');
   const title = (titleEl?.value || '').trim();
   const desc  = (descEl?.value  || '').trim();
   if (!title && !desc) return;
+
+  if (selectedNoteId) {
+    const p = projects.find(x => x.id === selectedNoteId);
+    if (p) {
+      p.title = title || p.title;
+      p.desc  = desc;
+      p.updatedAt = new Date().toISOString();
+      triggerSave();
+      render();
+      // Re-highlight after render
+      const el = document.getElementById('c-' + selectedNoteId);
+      if (el) el.classList.add('selected-note');
+      toast('Muistio päivitetty!');
+    }
+    return;
+  }
+
   const now = new Date().toISOString();
   projects.unshift({
     id: uid(), title: title || desc, desc: title ? desc : '',
