@@ -403,7 +403,10 @@
       resize: none; font-family: inherit; box-sizing: border-box;
       flex: 1; min-height: 0;
     }
-    .postit-desc-input::placeholder { color: var(--muted); opacity: .6; }
+    .postit-desc-input { overflow-y: auto; white-space: pre-wrap; word-break: break-word; cursor: text; }
+    .postit-desc-input:empty::before { content: attr(data-placeholder); color: var(--muted); opacity: .6; pointer-events: none; }
+    .postit-desc-input a { color: var(--accent); text-decoration: underline; }
+    .postit-desc-input b, .postit-desc-input strong { font-weight: 700; color: #fff; }
     textarea.postit-desc-input:focus { border: none; }
     .notes-panel .card { cursor: pointer; padding: 8px 10px; background: none; border-color: transparent; }
     .notes-panel .card:hover { border-color: var(--border); background: var(--surface); }
@@ -733,7 +736,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v44</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v45</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -874,9 +877,10 @@
         <div class="ctb-color-row" id="captureColorPicker"></div>
       </div>
       <div class="postit-field-desc" style="flex:1;min-height:0;display:flex;flex-direction:column">
-        <textarea id="postitDesc" class="postit-desc-input"
-          placeholder="Kirjoita muistiinpano..."
-          onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter')quickPostit()"></textarea>
+        <div id="postitDesc" class="postit-desc-input" contenteditable="true" spellcheck="true"
+          data-placeholder="Kirjoita muistiinpano..."
+          onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();quickPostit()}"
+          oninput="edCleanEmpty(this)" onpaste="edPaste(event)"></div>
       </div>
       <div class="postit-capture-foot" style="flex-shrink:0">
         <span class="postit-capture-hint">⌘ Enter ↵</span>
@@ -884,7 +888,7 @@
           <button class="btn btn-text-danger btn-sm hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn">Poista</button>
           <button class="btn btn-outline btn-sm hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn">Arkistoi</button>
           <button class="btn btn-primary btn-sm" onclick="quickPostit()" id="saveNoteBtn">Tallenna</button>
-          <span class="foot-version">v44</span>
+          <span class="foot-version">v45</span>
         </div>
       </div>
     </div>
@@ -2548,7 +2552,7 @@ function handleTitlePaste(e) {
   const { title, desc } = smartSplit(text);
   document.getElementById('postitTitle').value = title;
   const descEl = document.getElementById('postitDesc');
-  descEl.value = desc;
+  setEdMd(desc);
   if (desc) descEl.focus();
 }
 
@@ -2560,7 +2564,7 @@ function selectNote(id) {
   const p = projects.find(x => x.id === id);
   if (!p) return;
   document.getElementById('postitTitle').value = p.title || '';
-  document.getElementById('postitDesc').value  = p.desc  || '';
+  setEdMd(p.desc || '');
   captureColor = p.color || '';
   refreshCaptureColorPicker();
   document.getElementById('deleteNoteBtn').classList.remove('hidden');
@@ -2609,7 +2613,7 @@ function newNote() {
   captureColor = '';
   refreshCaptureColorPicker();
   document.getElementById('postitTitle').value = '';
-  document.getElementById('postitDesc').value  = '';
+  setEdMd('');
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
@@ -2622,7 +2626,7 @@ function deleteCurrentNote() {
   projects = projects.filter(x => x.id !== selectedNoteId);
   selectedNoteId = null;
   document.getElementById('postitTitle').value = '';
-  document.getElementById('postitDesc').value  = '';
+  setEdMd('');
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   triggerSave(); render();
@@ -2636,7 +2640,7 @@ function archiveCurrentNote() {
   p.archived = true;
   selectedNoteId = null;
   document.getElementById('postitTitle').value = '';
-  document.getElementById('postitDesc').value  = '';
+  setEdMd('');
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   triggerSave(); render();
@@ -2647,7 +2651,7 @@ function quickPostit() {
   const titleEl = document.getElementById('postitTitle');
   const descEl  = document.getElementById('postitDesc');
   const title = (titleEl?.value || '').trim();
-  const desc  = (descEl?.value  || '').trim();
+  const desc  = getEdMd().trim();
   if (!title && !desc) return;
 
   if (selectedNoteId) {
@@ -2675,7 +2679,7 @@ function quickPostit() {
     subs: [], archived: false, draft: true, createdAt: now, updatedAt: now,
   });
   if (titleEl) titleEl.value = '';
-  if (descEl)  descEl.value  = '';
+  if (descEl)  setEdMd('');
   captureColor = '';
   refreshCaptureColorPicker();
   render();
@@ -2777,74 +2781,128 @@ function closeCtbDds() {
   document.querySelectorAll('.ctb-dd-menu').forEach(m => m.classList.add('hidden'));
 }
 
+// ── EDITORI: markdown ⇄ muotoiltu näkymä ───────────────────────────────────
+// Tallennusmuoto on edelleen markdown; editori näyttää inline-muotoilut valmiina.
+
+function mdInlineToHtml(line) {
+  let t = esc(line);
+  t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  t = t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  t = t.replace(/\*(.+?)\*/g, '<i>$1</i>');
+  t = t.replace(/~~(.+?)~~/g, '<s>$1</s>');
+  return t;
+}
+
+function setEdMd(md) {
+  const ed = document.getElementById('postitDesc');
+  if (!ed) return;
+  ed.innerHTML = md ? md.split('\n').map(l => `<div>${mdInlineToHtml(l) || '<br>'}</div>`).join('') : '';
+}
+
+// Kääri merkeillä niin, että välilyönnit jäävät merkkien ulkopuolelle
+// ja jokainen rivi saa omat merkkinsä (markdown-renderöinti on rivikohtainen).
+function wrapMd(inner, m) {
+  return inner.split('\n').map(part => {
+    const x = part.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    return x[2] ? x[1] + m + x[2] + m + x[3] : part;
+  }).join('\n');
+}
+
+function nodeToMd(n) {
+  let s = '';
+  n.childNodes.forEach(c => {
+    if (c.nodeType === 3) { s += c.nodeValue.replace(/ /g, ' '); return; }
+    if (c.nodeType !== 1) return;
+    const tag = c.tagName;
+    if (tag === 'BR') { s += '\n'; return; }
+    if (tag === 'DIV' || tag === 'P') {
+      if (s && !s.endsWith('\n')) s += '\n';
+      s += nodeToMd(c);
+      if (!s.endsWith('\n')) s += '\n';
+      return;
+    }
+    let inner = nodeToMd(c);
+    if (!inner) return;
+    if (tag === 'A') { s += `[${inner}](${c.getAttribute('href') || ''})`; return; }
+    const st = c.style || {};
+    const bold   = tag === 'B' || tag === 'STRONG' || st.fontWeight === 'bold' || +st.fontWeight >= 600;
+    const ital   = tag === 'I' || tag === 'EM' || st.fontStyle === 'italic';
+    const strike = tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || (st.textDecoration || '').includes('line-through');
+    if (strike) inner = wrapMd(inner, '~~');
+    if (ital)   inner = wrapMd(inner, '*');
+    if (bold)   inner = wrapMd(inner, '**');
+    s += inner;
+  });
+  return s;
+}
+
+function getEdMd() {
+  const ed = document.getElementById('postitDesc');
+  return ed ? nodeToMd(ed).replace(/\n$/, '') : '';
+}
+
+function edCleanEmpty(ed) {
+  if (!ed.textContent && ed.innerHTML !== '') ed.innerHTML = '';
+}
+
+function edInsertText(text) {
+  document.execCommand('insertHTML', false, text.split('\n').map(mdInlineToHtml).join('<br>'));
+}
+
+function edPaste(e) {
+  e.preventDefault();
+  const text = (e.clipboardData?.getData('text/plain') || '').replace(/\r\n?/g, '\n');
+  if (text) edInsertText(text);
+}
+
+function edAtLineStart(ed) {
+  const sel = window.getSelection();
+  if (!sel.rangeCount) return true;
+  const r = document.createRange();
+  r.selectNodeContents(ed);
+  r.setEnd(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
+  const before = nodeToMd(r.cloneContents());
+  return before === '' || before.endsWith('\n');
+}
+
 function insertMd(type) {
-  const ta = document.getElementById('postitDesc');
-  if (!ta) return;
-  const start = ta.selectionStart, end = ta.selectionEnd;
-  const val = ta.value, sel = val.slice(start, end);
+  const ed = document.getElementById('postitDesc');
+  if (!ed) return;
+  const sel = window.getSelection();
+  if (!sel.rangeCount || !ed.contains(sel.anchorNode)) {
+    ed.focus();
+    const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false);
+    sel.removeAllRanges(); sel.addRange(r);
+  }
+  const selText = sel.toString();
+  const pre = edAtLineStart(ed) ? '' : '\n';
 
-  const linePrefix = (s) => (s > 0 && val[s-1] !== '\n') ? '\n' : '';
-
-  let result, pos;
   switch (type) {
-    case 'bold':        { const t = sel||'lihavoitu'; result = `**${t}**`; ta.value = val.slice(0,start)+result+val.slice(end); ta.setSelectionRange(start+2, start+2+t.length); break; }
-    case 'italic':      { const t = sel||'kursiivi';  result = `*${t}*`;  ta.value = val.slice(0,start)+result+val.slice(end); ta.setSelectionRange(start+1, start+1+t.length); break; }
-    case 'strikethrough':{ const t = sel||'yliviivaus'; result = `~~${t}~~`; ta.value = val.slice(0,start)+result+val.slice(end); ta.setSelectionRange(start+2, start+2+t.length); break; }
+    case 'bold':          document.execCommand('bold'); break;
+    case 'italic':        document.execCommand('italic'); break;
+    case 'strikethrough': document.execCommand('strikeThrough'); break;
     case 'link': {
+      const range = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
       const url = prompt('URL:', 'https://');
-      if (!url) { ta.focus(); return; }
-      const t = sel||'linkki'; result = `[${t}](${url})`;
-      ta.value = val.slice(0,start)+result+val.slice(end);
-      ta.setSelectionRange(start+1, start+1+t.length);
+      if (!url) break;
+      ed.focus();
+      if (range) { sel.removeAllRanges(); sel.addRange(range); }
+      if (selText) document.execCommand('createLink', false, url);
+      else document.execCommand('insertHTML', false, `<a href="${esc(url)}" target="_blank" rel="noopener">linkki</a>`);
       break;
     }
     case 'h1': case 'h2': case 'h3': {
-      const p = linePrefix(start);
-      const lvl = type==='h1'?'# ':type==='h2'?'## ':'### ';
-      const t = sel||'Otsikko'; result = `${p}${lvl}${t}\n`;
-      ta.value = val.slice(0,start)+result+val.slice(end);
-      ta.setSelectionRange(start+result.length, start+result.length);
+      const lvl = type === 'h1' ? '# ' : type === 'h2' ? '## ' : '### ';
+      edInsertText(pre + lvl + (selText || 'Otsikko') + '\n');
       break;
     }
-    case 'ul': {
-      const p = linePrefix(start);
-      const t = sel ? sel.split('\n').map(l => '- '+l).join('\n') : '- ';
-      result = p+t; ta.value = val.slice(0,start)+result+val.slice(end);
-      ta.setSelectionRange(start+result.length, start+result.length);
-      break;
-    }
-    case 'ol': {
-      const p = linePrefix(start);
-      const lines = sel ? sel.split('\n') : [''];
-      result = p+lines.map((l,i) => `${i+1}. ${l}`).join('\n');
-      ta.value = val.slice(0,start)+result+val.slice(end);
-      ta.setSelectionRange(start+result.length, start+result.length);
-      break;
-    }
-    case 'todo': {
-      const p = linePrefix(start);
-      const lines = sel ? sel.split('\n') : [''];
-      result = p+lines.map(l => `- [ ] ${l}`).join('\n');
-      ta.value = val.slice(0,start)+result+val.slice(end);
-      ta.setSelectionRange(start+result.length, start+result.length);
-      break;
-    }
-    case 'table2x2': {
-      const p = linePrefix(start);
-      result = `${p}| Sarake 1 | Sarake 2 |\n| --- | --- |\n| Solu 1 | Solu 2 |\n| Solu 3 | Solu 4 |\n`;
-      ta.value = val.slice(0,start)+result+val.slice(end);
-      ta.setSelectionRange(start+result.length, start+result.length);
-      break;
-    }
-    case 'table3x3': {
-      const p = linePrefix(start);
-      result = `${p}| Sarake 1 | Sarake 2 | Sarake 3 |\n| --- | --- | --- |\n| Solu 1 | Solu 2 | Solu 3 |\n| Solu 4 | Solu 5 | Solu 6 |\n`;
-      ta.value = val.slice(0,start)+result+val.slice(end);
-      ta.setSelectionRange(start+result.length, start+result.length);
-      break;
-    }
+    case 'ul':   edInsertText(pre + (selText ? selText.split('\n').map(l => '- ' + l).join('\n') : '- ')); break;
+    case 'ol':   edInsertText(pre + (selText ? selText.split('\n') : ['']).map((l, i) => `${i+1}. ${l}`).join('\n')); break;
+    case 'todo': edInsertText(pre + (selText ? selText.split('\n') : ['']).map(l => `- [ ] ${l}`).join('\n')); break;
+    case 'table2x2': edInsertText(`${pre}| Sarake 1 | Sarake 2 |\n| --- | --- |\n| Solu 1 | Solu 2 |\n| Solu 3 | Solu 4 |\n`); break;
+    case 'table3x3': edInsertText(`${pre}| Sarake 1 | Sarake 2 | Sarake 3 |\n| --- | --- | --- |\n| Solu 1 | Solu 2 | Solu 3 |\n| Solu 4 | Solu 5 | Solu 6 |\n`); break;
   }
-  ta.focus();
+  ed.focus();
   closeCtbDds();
 }
 
