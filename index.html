@@ -424,7 +424,11 @@
       font-size: 12px; color: var(--muted); white-space: nowrap;
     }
     .foot-actions { display: flex; align-items: center; gap: 8px; }
-    .foot-version { font-size: 11px; color: var(--muted); margin-left: 6px; user-select: none; }
+    .hint-sep { margin: 0 8px; opacity: .5; }
+    #noteCount { font-variant-numeric: tabular-nums; }
+    .btn-foot { padding: 5px 12px; font-size: 12px; background: none; color: var(--text); border: 1px solid var(--border); }
+    .btn-foot:hover { opacity: 1; border-color: #45454c; background: var(--surface2); }
+    .btn-foot-danger { color: var(--danger); }
 
     /* ── SETTINGS ── */
     .settings-section { border: 1px solid var(--border); border-radius: var(--r); padding: 16px; }
@@ -446,6 +450,7 @@
 
     /* ── LUCIDE ICONS ── */
     i[data-lucide], i[data-lucide] svg { width: 16px; height: 16px; display: inline-block; vertical-align: middle; stroke-width: 1.25; }
+    svg.lucide { stroke-width: 1.4; }
 
     /* ── PRIORITY TOGGLE ── */
     .pri-toggle { display: flex; gap: 8px; }
@@ -541,7 +546,7 @@
     }
     .hdr-btn:hover { color: var(--text); border-color: #5a5a5a; }
     .hdr-btn.active { color: var(--accent); border-color: var(--accent); }
-    .hdr-btn i[data-lucide] svg { width: 16px; height: 16px; }
+    .hdr-btn i[data-lucide] svg, .hdr-btn svg.lucide { width: 18px; height: 18px; }
     .hdr-btn.text-btn { width: auto; padding: 0 10px; font-size: 12px; font-weight: 500; }
 
     /* ── FILTER PANEL ── */
@@ -741,7 +746,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v46</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v47</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -835,7 +840,7 @@
         <input type="text" id="postitTitle" class="postit-title-input"
           placeholder="Otsikko"
           onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('postitDesc').focus()}"
-          onpaste="handleTitlePaste(event)">
+          oninput="updateNoteCount()" onpaste="handleTitlePaste(event)">
       </div>
       <!-- FORMATTING TOOLBAR -->
       <div class="capture-toolbar" id="captureToolbar">
@@ -885,15 +890,14 @@
         <div id="postitDesc" class="postit-desc-input" contenteditable="true" spellcheck="true"
           data-placeholder="Kirjoita muistiinpano..."
           onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter'){event.preventDefault();quickPostit()}"
-          oninput="edCleanEmpty(this)" onpaste="edPaste(event)"></div>
+          oninput="edCleanEmpty(this);updateNoteCount()" onpaste="edPaste(event)"></div>
       </div>
       <div class="postit-capture-foot" style="flex-shrink:0">
-        <span class="postit-capture-hint">⌘ Enter ↵</span>
+        <span class="postit-capture-hint"><span id="noteCount" title="sanat / merkit">0 sanaa / 0 merkkiä</span><span class="hint-sep">·</span>⌘ Enter ↵</span>
         <div class="foot-actions">
-          <button class="btn btn-text-danger btn-sm hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn">Poista</button>
-          <button class="btn btn-outline btn-sm hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn">Arkistoi</button>
-          <button class="btn btn-primary btn-sm" onclick="quickPostit()" id="saveNoteBtn">Tallenna</button>
-          <span class="foot-version">v46</span>
+          <button class="btn btn-foot btn-foot-danger hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn">Poista</button>
+          <button class="btn btn-foot hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn">Arkistoi</button>
+          <button class="btn btn-foot" onclick="quickPostit()" id="saveNoteBtn">Tallenna</button>
         </div>
       </div>
     </div>
@@ -2561,6 +2565,15 @@ function handleTitlePaste(e) {
   if (desc) descEl.focus();
 }
 
+function updateNoteCount() {
+  const el = document.getElementById('noteCount');
+  if (!el) return;
+  const t = (document.getElementById('postitTitle').value || '') + ' ' + (document.getElementById('postitDesc').innerText || '');
+  const words = t.trim() ? t.trim().split(/\s+/).length : 0;
+  const chars = t.replace(/\s/g, '').length;
+  el.textContent = `${words} sanaa / ${chars} merkkiä`;
+}
+
 let selectedNoteId = null;
 let captureColor = '';
 
@@ -2802,6 +2815,7 @@ function setEdMd(md) {
   const ed = document.getElementById('postitDesc');
   if (!ed) return;
   ed.innerHTML = md ? md.split('\n').map(l => `<div>${mdInlineToHtml(l) || '<br>'}</div>`).join('') : '';
+  updateNoteCount();
 }
 
 // Kääri merkeillä niin, että välilyönnit jäävät merkkien ulkopuolelle
