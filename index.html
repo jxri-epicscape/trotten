@@ -21,7 +21,7 @@
       --danger: #e8776e;    /* hillitty koralli */
       --success: #6cc08b;
       --warning: #e0a458;
-      --sel-grad: linear-gradient(120deg, #f472b6, #a78bfa, #4ade80);
+      --sel-grad: linear-gradient(120deg, #f472b6, #a78bfa);
       --r: 8px;
     }
 
@@ -32,14 +32,12 @@
     ::-webkit-scrollbar-thumb { background: #34343a; border-radius: 3px; }
     ::-webkit-scrollbar-thumb:hover { background: #45454c; }
 
-    /* Animoitu valintakehys: pinkki → lila → vihreä, 1.5px */
-    @keyframes selPulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+    /* Valintakehys: pinkki → lila, 1px */
     .sel-ring::before, .notes-panel .card.selected-note::before {
       content: ''; position: absolute; inset: 0; border-radius: inherit;
-      padding: 1.5px; background: var(--sel-grad); pointer-events: none;
+      padding: 1px; background: var(--sel-grad); pointer-events: none;
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
       -webkit-mask-composite: xor; mask-composite: exclude;
-      animation: selPulse 2.8s ease-in-out infinite;
     }
 
     body {
@@ -415,9 +413,9 @@
     .row-pill { width: 5px; height: 16px; border-radius: 3px; flex-shrink: 0; }
     .panel-card-title { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .panel-star { color: #4a4a50; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; padding: 2px; border-radius: 3px; transition: color .12s; }
-    .panel-star:hover { color: #f5c518; }
-    .panel-star.starred { color: #f5c518; }
-    .panel-star.starred svg { fill: #f5c518 !important; stroke: #f5c518 !important; }
+    .panel-star:hover { color: #c084fc; }
+    .panel-star.starred { color: #c084fc; }
+    .panel-star.starred svg { fill: url(#selGradSvg) !important; stroke: url(#selGradSvg) !important; }
     .postit-capture-foot {
       display: flex; align-items: center; justify-content: space-between;
       border-top: 1px solid var(--border); padding-top: 16px;
@@ -480,7 +478,8 @@
       align-items: center; justify-content: center; transition: all .15s;
     }
     .star-btn:hover { border-color: var(--accent); color: var(--text); }
-    .star-btn.starred { border-color: #f5c518; color: #f5c518; background: rgba(245,197,24,.12); }
+    .star-btn.starred { border-color: #c084fc; color: #c084fc; background: rgba(192,132,252,.12); }
+    .star-btn.starred svg, .pri-star svg { fill: url(#selGradSvg) !important; stroke: url(#selGradSvg) !important; }
     .star-btn i[data-lucide] svg { width: 18px; height: 18px; }
 
     .hidden { display: none !important; }
@@ -654,10 +653,9 @@
     .ctb-color-clear:hover { color: var(--text); }
     .ctb-color-swatch.sel::before, .ctb-color-clear.sel::before {
       content: ''; position: absolute; inset: 0; border-radius: 50%;
-      padding: 1.5px; background: var(--sel-grad); pointer-events: none;
+      padding: 1px; background: var(--sel-grad); pointer-events: none;
       -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
       -webkit-mask-composite: xor; mask-composite: exclude;
-      animation: selPulse 2.8s ease-in-out infinite;
     }
     /* Markdown table in desc */
     .desc-table-row { display: flex; border-bottom: 1px solid var(--border); }
@@ -732,11 +730,18 @@
   </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="selGradSvg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f472b6"/><stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+  </defs>
+</svg>
 
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v45</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v46</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -888,7 +893,7 @@
           <button class="btn btn-text-danger btn-sm hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn">Poista</button>
           <button class="btn btn-outline btn-sm hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn">Arkistoi</button>
           <button class="btn btn-primary btn-sm" onclick="quickPostit()" id="saveNoteBtn">Tallenna</button>
-          <span class="foot-version">v45</span>
+          <span class="foot-version">v46</span>
         </div>
       </div>
     </div>
@@ -1542,7 +1547,7 @@ function card(p, mode) {
   const dlStr = dl ? dl.toLocaleDateString('fi-FI') : null;
 
   let badges = '';
-  if (p.starred) badges += `<span class="pri-icon" style="color:#f5c518" title="Tähdellä merkitty"><i data-lucide="star"></i></span>`;
+  if (p.starred) badges += `<span class="pri-icon pri-star" style="color:#c084fc" title="Tähdellä merkitty"><i data-lucide="star"></i></span>`;
   if (dlStr) badges += `<span class="badge ${over ? 'b-overdue' : 'b-dead'}">${over ? '⚠ ' : ''}${dlStr} ${countdown(dl, today)}</span>`;
   const tags = extractTags((p.title||'') + ' ' + (p.desc||''));
   tags.forEach(tag => {
