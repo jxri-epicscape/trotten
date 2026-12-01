@@ -316,7 +316,7 @@
       display: flex; gap: 0; flex: 1; overflow: hidden; min-height: 0;
     }
     .notes-panel {
-      width: 280px; min-width: 220px; max-width: 340px;
+      width: 340px; min-width: 240px; max-width: 400px;
       border-right: 1px solid var(--border);
       overflow-y: auto; overflow-x: hidden;
       flex-shrink: 0;
@@ -352,9 +352,10 @@
       border-image: linear-gradient(90deg, rgba(255,120,0,.75), rgba(255,215,0,1), rgba(255,120,0,.75)) 1;
     }
     .postit-title-input {
-      width: 100%; padding: 11px 16px; font-size: 15px; font-weight: 600;
+      width: 100%; padding: 11px 16px; font-size: 22px; font-weight: 700;
       background: none; border: none; color: var(--text); outline: none; box-sizing: border-box;
     }
+    .postit-title-input::placeholder { color: var(--border); font-weight: 400; }
     .postit-desc-input {
       width: 100%; padding: 10px 16px; font-size: 14px; line-height: 1.55;
       background: none; border: none; color: var(--text); outline: none;
@@ -586,20 +587,20 @@
     .ctb-dd-menu button:hover { background: var(--border); }
     .ctb-color-row { display: flex; align-items: center; gap: 5px; }
     .ctb-color-swatch {
-      width: 14px; height: 14px; border-radius: 50%; cursor: pointer;
+      width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
       border: 2px solid transparent; flex-shrink: 0;
       transition: transform .12s, border-color .12s;
     }
-    .ctb-color-swatch:hover { transform: scale(1.25); }
-    .ctb-color-swatch.sel { border-color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
+    .ctb-color-swatch:hover { transform: scale(1.2); }
+    .ctb-color-swatch.sel { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.4); }
     .ctb-color-clear {
-      width: 14px; height: 14px; border-radius: 50%; cursor: pointer;
+      width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
       border: 1.5px solid var(--muted); background: none; flex-shrink: 0;
       display: inline-flex; align-items: center; justify-content: center;
-      font-size: 9px; color: var(--muted); line-height: 1;
+      font-size: 10px; color: var(--muted); line-height: 1;
       transition: transform .12s, border-color .12s, color .12s;
     }
-    .ctb-color-clear:hover { transform: scale(1.25); border-color: var(--text); color: var(--text); }
+    .ctb-color-clear:hover { transform: scale(1.2); border-color: var(--text); color: var(--text); }
     .ctb-color-clear.sel { border-color: var(--accent); color: var(--accent); }
     /* Markdown table in desc */
     .desc-table-row { display: flex; border-bottom: 1px solid var(--border); }
@@ -678,7 +679,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v43</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v44</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -767,8 +768,9 @@
       </button>
     </div>
     <div class="postit-capture">
-      <div class="postit-field" style="flex-shrink:0">
+      <div style="flex-shrink:0;padding:12px 16px 0">
         <input type="text" id="postitTitle" class="postit-title-input"
+          style="padding:0" placeholder="Otsikko"
           onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('postitDesc').focus()}"
           onpaste="handleTitlePaste(event)">
       </div>
@@ -794,11 +796,6 @@
             <button onclick="insertMd('todo')">☐ To-do</button>
           </div>
         </div>
-        <div class="ctb-sep"></div>
-        <button class="ctb-btn" onclick="insertMd('bold')" title="Lihavoitu" style="font-weight:700">B</button>
-        <button class="ctb-btn" onclick="insertMd('italic')" title="Kursiivi" style="font-style:italic;font-weight:400">I</button>
-        <button class="ctb-btn" onclick="insertMd('strikethrough')" title="Yliviivaus" style="text-decoration:line-through;font-weight:400">S</button>
-        <button class="ctb-btn" onclick="insertMd('link')" title="Linkki"><i data-lucide="link" style="width:13px;height:13px"></i></button>
         <div class="ctb-dd-wrap" id="ctbTWrap">
           <button class="ctb-btn" onclick="toggleCtbDd('ctbTMenu')" title="Taulukko">
             <i data-lucide="table-2" style="width:13px;height:13px"></i><i data-lucide="chevron-down" style="width:10px;height:10px"></i>
@@ -809,10 +806,16 @@
           </div>
         </div>
         <div class="ctb-sep"></div>
+        <button class="ctb-btn" onclick="insertMd('bold')" title="Lihavoitu" style="font-weight:700">B</button>
+        <button class="ctb-btn" onclick="insertMd('italic')" title="Kursiivi" style="font-style:italic;font-weight:400">I</button>
+        <button class="ctb-btn" onclick="insertMd('strikethrough')" title="Yliviivaus" style="text-decoration:line-through;font-weight:400">S</button>
+        <button class="ctb-btn" onclick="insertMd('link')" title="Linkki"><i data-lucide="link" style="width:13px;height:13px"></i></button>
+        <div class="ctb-sep"></div>
         <div class="ctb-color-row" id="captureColorPicker"></div>
       </div>
-      <div class="postit-field postit-field-desc">
+      <div class="postit-field-desc" style="flex:1;min-height:0;display:flex;flex-direction:column">
         <textarea id="postitDesc" class="postit-desc-input"
+          placeholder="Kirjoita muistiinpano..."
           onkeydown="if((event.metaKey||event.ctrlKey)&&event.key==='Enter')quickPostit()"></textarea>
       </div>
       <div class="postit-capture-foot" style="flex-shrink:0">
@@ -1098,10 +1101,9 @@
 
 const COLORS = [
   { name: 'Punainen',  hex: '#ff4757' },
-  { name: 'Keltainen', hex: '#ffa502' },
+  { name: 'Oranssi',   hex: '#ff8c42' },
   { name: 'Vihreä',    hex: '#2ed573' },
-  { name: 'Sininen',   hex: '#1e90ff' },
-  { name: 'Valkoinen', hex: '#e0e0e0' },
+  { name: 'Violetti',  hex: '#a855f7' },
 ];
 
 const DEFAULT_LABELS = ['zap','cannabis','shapes','lamp-desk'];
@@ -3188,6 +3190,6 @@ if (!cfg.token || !cfg.gistId) {
   });
 }
 </script>
-<div style="position:fixed;bottom:6px;right:10px;font-size:11px;color:#3a3a3a;user-select:none">v43</div>
+<div style="position:fixed;bottom:6px;right:10px;font-size:11px;color:#3a3a3a;user-select:none">v44</div>
 </body>
 </html>
