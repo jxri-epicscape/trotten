@@ -9,17 +9,37 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     :root {
-      --bg: #0f0f0f;
-      --surface: #1a1a1a;
-      --surface2: #222222;
-      --border: #2a2a2a;
-      --text: #e0e0e0;
-      --muted: #707070;
-      --accent: #ffffff;
-      --danger: #ff4757;
-      --success: #2ed573;
-      --warning: #ffa502;
+      /* Pinnat (4 tasoa) */
+      --bg: #0e0e10;        /* 1. tausta: koko ikkuna + vasen lista */
+      --surface: #151518;   /* 2. editorikortti / kohotettu pinta */
+      --surface2: #1d1d21;  /* 3. syötekentät ja palkit */
+      --border: #2a2a2f;    /* 4. hillityt 1px reunaviivat */
+      /* Teksti ja toiminnot (3 tasoa) */
+      --text: #ece9e3;      /* pehmeä luonnonvalkoinen */
+      --muted: #8d8d94;     /* keskiharmaa, luettava tummaa vasten */
+      --accent: #e4e4e8;    /* platinanvalkoinen pääpainike */
+      --danger: #e8776e;    /* hillitty koralli */
+      --success: #6cc08b;
+      --warning: #e0a458;
+      --sel-grad: linear-gradient(120deg, #f472b6, #a78bfa, #4ade80);
       --r: 8px;
+    }
+
+    /* Ohuet tummat vierityspalkit */
+    * { scrollbar-width: thin; scrollbar-color: #34343a transparent; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #34343a; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #45454c; }
+
+    /* Animoitu valintakehys: pinkki → lila → vihreä, 1.5px */
+    @keyframes selPulse { 0%,100% { opacity: .55; } 50% { opacity: 1; } }
+    .sel-ring::before, .notes-panel .card.selected-note::before {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      padding: 1.5px; background: var(--sel-grad); pointer-events: none;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+      animation: selPulse 2.8s ease-in-out infinite;
     }
 
     body {
@@ -35,10 +55,21 @@
       position: sticky; top: 0; z-index: 100;
       background: var(--bg);
       border-bottom: 1px solid var(--border);
-      padding: 10px 20px;
+      min-height: 56px; padding: 0 20px;
       display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
       flex-shrink: 0;
     }
+    .hdr-groups { display: flex; align-items: center; gap: 16px; }
+    .hdr-group { display: flex; align-items: center; gap: 2px; }
+    .hdr-group.pill {
+      padding: 3px; border: 1px solid var(--border); border-radius: 999px;
+      background: var(--surface2);
+    }
+    .header .hdr-btn { border-color: transparent; }
+    .header .hdr-btn:hover { border-color: transparent; background: var(--surface2); }
+    .hdr-group.pill .hdr-btn { width: 30px; height: 30px; border-radius: 999px; }
+    .hdr-group.pill .hdr-btn:hover { background: var(--border); }
+    .header .hdr-btn.filter-active, .header .hdr-btn.active { border-color: transparent; background: var(--border); color: var(--text); }
     .header-title { font-size: 17px; font-weight: 700; margin-right: 4px; }
     .spacer { flex: 1; }
     @media (max-width: 600px) {
@@ -79,6 +110,10 @@
     .btn-danger   { background: var(--danger); color: #fff; }
     .btn-success  { background: var(--success); color: #0a0a0a; }
     .btn-sm       { padding: 4px 10px; font-size: 12px; }
+    .btn-outline  { background: none; color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { opacity: 1; border-color: #45454c; }
+    .btn-text-danger { background: none; color: var(--danger); border: 1px solid transparent; }
+    .btn-text-danger:hover { opacity: 1; border-color: rgba(232,119,110,.35); }
 
     /* ── MAIN ── */
     .main { padding: 20px; }
@@ -316,67 +351,79 @@
       display: flex; gap: 0; flex: 1; overflow: hidden; min-height: 0;
     }
     .notes-panel {
-      width: 340px; min-width: 240px; max-width: 400px;
+      width: 340px; flex-shrink: 0;
+      background: var(--bg);
       border-right: 1px solid var(--border);
       overflow-y: auto; overflow-x: hidden;
-      flex-shrink: 0;
-      padding: 12px 10px;
+      padding: 12px;
     }
     .notes-panel .list-view {
-      max-width: 100%; margin: 0;
+      max-width: 100%; margin: 0; gap: 4px;
     }
+    .new-note-btn {
+      width: 100%; height: 36px; margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      background: none; border: 1px solid var(--border); border-radius: var(--r);
+      color: var(--text); font-family: inherit; font-size: 13px; font-weight: 500;
+      cursor: pointer; transition: border-color .15s, background .15s;
+    }
+    .new-note-btn:hover { border-color: #45454c; background: var(--surface); }
+    #gistSwitcherMenu { left: auto; right: 0; }
     .notes-panel .section-bar {
       max-width: 100%; margin-left: 0; margin-right: 0;
     }
     .capture-panel {
-      flex: 1; overflow: hidden;
+      flex: 1; overflow: hidden; min-width: 0;
       display: flex; flex-direction: column;
-      padding: 16px 20px;
+      background: var(--surface);
+      padding: 28px;
     }
 
-    /* ── POSTIT CAPTURE ── */
+    /* ── POSTIT CAPTURE (editori) ── */
     .postit-capture {
-      max-width: 100%; margin: 0;
-      display: flex; flex-direction: column; gap: 6px;
+      width: 100%; max-width: 760px; margin: 0 auto;
+      display: flex; flex-direction: column; gap: 12px;
       flex: 1; min-height: 0;
     }
     .postit-field-desc {
       flex: 1; display: flex; flex-direction: column; min-height: 0;
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--r);
     }
-    .postit-field {
-      background: var(--surface);
-      border: 1.5px solid transparent;
-      border-image: linear-gradient(90deg, rgba(255,100,0,.45), rgba(255,200,0,.75), rgba(255,100,0,.45)) 1;
+    .postit-field-desc:focus-within { border-color: #45454c; }
+    input[type="text"].postit-title-input {
+      width: 100%; padding: 10px 14px; font-size: 22px; font-weight: 700;
+      background: var(--surface2); border: 1px solid var(--border); border-radius: var(--r);
+      color: var(--text); outline: none; box-sizing: border-box;
     }
-    .postit-field:focus-within {
-      border-image: linear-gradient(90deg, rgba(255,120,0,.75), rgba(255,215,0,1), rgba(255,120,0,.75)) 1;
-    }
-    .postit-title-input {
-      width: 100%; padding: 11px 16px; font-size: 22px; font-weight: 700;
-      background: none; border: none; color: var(--text); outline: none; box-sizing: border-box;
-    }
-    .postit-title-input::placeholder { color: var(--border); font-weight: 400; }
+    input[type="text"].postit-title-input:focus { border-color: #45454c; }
+    .postit-title-input::placeholder { color: var(--muted); opacity: .6; font-weight: 400; }
     .postit-desc-input {
-      width: 100%; padding: 10px 16px; font-size: 14px; line-height: 1.55;
+      width: 100%; padding: 16px; font-size: 14px; line-height: 1.55;
       background: none; border: none; color: var(--text); outline: none;
       resize: none; font-family: inherit; box-sizing: border-box;
       flex: 1; min-height: 0;
     }
-    .notes-panel .card { cursor: pointer; padding: 8px 10px; }
-    .notes-panel .card.selected-note { border-color: var(--accent); background: rgba(255,255,255,.04); }
-    .panel-card-row { display: flex; align-items: center; gap: 6px; padding-left: 8px; }
+    .postit-desc-input::placeholder { color: var(--muted); opacity: .6; }
+    textarea.postit-desc-input:focus { border: none; }
+    .notes-panel .card { cursor: pointer; padding: 8px 10px; background: none; border-color: transparent; }
+    .notes-panel .card:hover { border-color: var(--border); background: var(--surface); }
+    .notes-panel .card.selected-note { border-color: transparent; background: none; }
+    .panel-card-row { display: flex; align-items: center; gap: 8px; }
+    .row-pill { width: 5px; height: 16px; border-radius: 3px; flex-shrink: 0; }
     .panel-card-title { font-size: 13px; font-weight: 500; color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .panel-star { color: #3a3a3a; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; padding: 2px; border-radius: 3px; transition: color .12s; }
+    .panel-star { color: #4a4a50; cursor: pointer; flex-shrink: 0; display: inline-flex; align-items: center; padding: 2px; border-radius: 3px; transition: color .12s; }
     .panel-star:hover { color: #f5c518; }
     .panel-star.starred { color: #f5c518; }
     .panel-star.starred svg { fill: #f5c518 !important; stroke: #f5c518 !important; }
     .postit-capture-foot {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 0 2px;
+      border-top: 1px solid var(--border); padding-top: 16px;
     }
     .postit-capture-hint {
-      font-size: 12px; color: #3a3a3a; white-space: nowrap;
+      font-size: 12px; color: var(--muted); white-space: nowrap;
     }
+    .foot-actions { display: flex; align-items: center; gap: 8px; }
+    .foot-version { font-size: 11px; color: var(--muted); margin-left: 6px; user-select: none; }
 
     /* ── SETTINGS ── */
     .settings-section { border: 1px solid var(--border); border-radius: var(--r); padding: 16px; }
@@ -557,12 +604,15 @@
 
     /* ── CAPTURE TOOLBAR ── */
     .capture-toolbar {
-      display: flex; align-items: center; gap: 2px;
-      padding: 5px 8px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 4px 6px; flex-shrink: 0;
       background: var(--surface2);
-      border-bottom: 1px solid var(--border);
-      flex-wrap: wrap; row-gap: 2px;
+      border: 1px solid var(--border); border-radius: var(--r);
+      flex-wrap: wrap; row-gap: 4px;
     }
+    .ctb-left { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+    .ctb-group { display: flex; align-items: center; gap: 2px; }
+    .ctb-btn { height: 28px !important; min-width: 30px !important; }
     .ctb-btn {
       min-width: 26px; height: 24px; padding: 0 5px;
       background: none; border: none; border-radius: 4px;
@@ -571,7 +621,7 @@
       transition: color .12s, background .12s; font-family: inherit;
     }
     .ctb-btn:hover { background: var(--border); color: var(--text); }
-    .ctb-sep { width: 1px; height: 14px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+    .ctb-sep { width: 1px; height: 18px; background: var(--border); margin: 0 6px; flex-shrink: 0; }
     .ctb-dd-wrap { position: relative; }
     .ctb-dd-menu {
       position: absolute; top: calc(100% + 4px); left: 0;
@@ -585,23 +635,27 @@
       border: none; color: var(--text); cursor: pointer; font-family: inherit;
     }
     .ctb-dd-menu button:hover { background: var(--border); }
-    .ctb-color-row { display: flex; align-items: center; gap: 5px; }
-    .ctb-color-swatch {
-      width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
-      border: 2px solid transparent; flex-shrink: 0;
-      transition: transform .12s, border-color .12s;
-    }
-    .ctb-color-swatch:hover { transform: scale(1.2); }
-    .ctb-color-swatch.sel { border-color: #fff; box-shadow: 0 0 0 2px rgba(255,255,255,.4); }
-    .ctb-color-clear {
-      width: 18px; height: 18px; border-radius: 50%; cursor: pointer;
-      border: 1.5px solid var(--muted); background: none; flex-shrink: 0;
+    .ctb-color-row { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+    /* 24px kosketusalue, 14px värillinen ympyrä */
+    .ctb-color-swatch, .ctb-color-clear {
+      position: relative; width: 24px; height: 24px; border-radius: 50%;
+      background: none; border: none; padding: 0; cursor: pointer; flex-shrink: 0;
       display: inline-flex; align-items: center; justify-content: center;
-      font-size: 10px; color: var(--muted); line-height: 1;
-      transition: transform .12s, border-color .12s, color .12s;
     }
-    .ctb-color-clear:hover { transform: scale(1.2); border-color: var(--text); color: var(--text); }
-    .ctb-color-clear.sel { border-color: var(--accent); color: var(--accent); }
+    .ctb-color-swatch::after {
+      content: ''; width: 14px; height: 14px; border-radius: 50%;
+      background: var(--c); transition: transform .12s;
+    }
+    .ctb-color-swatch:hover::after { transform: scale(1.15); }
+    .ctb-color-clear { font-size: 13px; color: var(--muted); line-height: 1; font-family: inherit; }
+    .ctb-color-clear:hover { color: var(--text); }
+    .ctb-color-swatch.sel::before, .ctb-color-clear.sel::before {
+      content: ''; position: absolute; inset: 0; border-radius: 50%;
+      padding: 1.5px; background: var(--sel-grad); pointer-events: none;
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+      animation: selPulse 2.8s ease-in-out infinite;
+    }
     /* Markdown table in desc */
     .desc-table-row { display: flex; border-bottom: 1px solid var(--border); }
     .desc-table-cell { padding: 2px 8px; border-right: 1px solid var(--border); font-size: 12px; min-width: 60px; }
@@ -614,7 +668,7 @@
       .filter-panel .search { width: 100%; }
       .app-body { flex-direction: column; height: auto; overflow: visible; }
       .notes-panel { width: 100%; max-width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
-      .capture-panel { padding: 12px 14px; }
+      .capture-panel { padding: 16px; }
     }
 
     /* ── CALENDAR ── */
@@ -685,20 +739,26 @@
   <span class="save-status" id="saveStatus"></span>
   <div class="spacer"></div>
 
-  <button class="hdr-btn" id="calHeaderBtn" onclick="openCalendar()" title="Kalenteri"><i data-lucide="calendar-days"></i></button>
-  <button class="hdr-btn" id="archBtn" onclick="toggleArchView()" title="Arkisto"><i data-lucide="archive"></i></button>
-  <button class="hdr-btn" id="filterBtn" onclick="toggleFilterPanel()" title="Hae / Suodata"><i data-lucide="search"></i></button>
-
-  <div class="dd-wrap" id="gistSwitcherWrap">
-    <button class="hdr-btn" onclick="toggleGistSwitcher()" id="gistSwitcherBtn" title="Vaihda Gist">
-      <i data-lucide="layers-2"></i>
-    </button>
-    <div class="gist-switcher-menu hidden" id="gistSwitcherMenu"></div>
+  <div class="hdr-groups">
+    <!-- Ryhmä 1: näkymävalinnat -->
+    <div class="hdr-group pill">
+      <button class="hdr-btn" id="calHeaderBtn" onclick="openCalendar()" title="Kalenteri"><i data-lucide="calendar-days"></i></button>
+      <button class="hdr-btn" id="archBtn" onclick="toggleArchView()" title="Arkisto"><i data-lucide="archive"></i></button>
+      <button class="hdr-btn" id="filterBtn" onclick="toggleFilterPanel()" title="Haku"><i data-lucide="search"></i></button>
+    </div>
+    <!-- Ryhmä 2: työkalut -->
+    <div class="hdr-group">
+      <div class="dd-wrap" id="gistSwitcherWrap">
+        <button class="hdr-btn" onclick="toggleGistSwitcher()" id="gistSwitcherBtn" title="Tasot">
+          <i data-lucide="layers-2"></i>
+        </button>
+        <div class="gist-switcher-menu hidden" id="gistSwitcherMenu"></div>
+      </div>
+      <input type="file" id="impFile" accept=".json" class="hidden" onchange="importJSON(event)">
+      <button class="hdr-btn" onclick="openGuide()" title="Käsikirja"><i data-lucide="book-open"></i></button>
+      <button class="hdr-btn" onclick="openSettings()" title="Asetukset"><i data-lucide="sliders-horizontal"></i></button>
+    </div>
   </div>
-
-  <input type="file" id="impFile" accept=".json" class="hidden" onchange="importJSON(event)">
-  <button class="hdr-btn" onclick="openGuide()" title="Opas"><i data-lucide="book-open"></i></button>
-  <button class="hdr-btn" onclick="openSettings()" title="Asetukset"><i data-lucide="sliders-horizontal"></i></button>
 
 </header>
 
@@ -762,20 +822,17 @@
 <div class="app-body">
   <div class="notes-panel" id="main"></div>
   <div class="capture-panel">
-    <div id="newNoteBtn" class="hidden" style="margin-bottom:8px;flex-shrink:0">
-      <button class="btn btn-ghost btn-sm" onclick="newNote()" style="display:inline-flex;align-items:center;gap:6px">
-        <i data-lucide="plus"></i> Uusi muistio
-      </button>
-    </div>
     <div class="postit-capture">
-      <div style="flex-shrink:0;padding:12px 16px 0">
+      <div style="flex-shrink:0">
         <input type="text" id="postitTitle" class="postit-title-input"
-          style="padding:0" placeholder="Otsikko"
+          placeholder="Otsikko"
           onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('postitDesc').focus()}"
           onpaste="handleTitlePaste(event)">
       </div>
       <!-- FORMATTING TOOLBAR -->
       <div class="capture-toolbar" id="captureToolbar">
+        <div class="ctb-left">
+        <div class="ctb-group">
         <div class="ctb-dd-wrap" id="ctbHWrap">
           <button class="ctb-btn" onclick="toggleCtbDd('ctbHMenu')" title="Otsikko">
             H1 <i data-lucide="chevron-down" style="width:10px;height:10px"></i>
@@ -805,12 +862,15 @@
             <button onclick="insertMd('table3x3')">3 × 3</button>
           </div>
         </div>
+        </div>
         <div class="ctb-sep"></div>
+        <div class="ctb-group">
         <button class="ctb-btn" onclick="insertMd('bold')" title="Lihavoitu" style="font-weight:700">B</button>
         <button class="ctb-btn" onclick="insertMd('italic')" title="Kursiivi" style="font-style:italic;font-weight:400">I</button>
         <button class="ctb-btn" onclick="insertMd('strikethrough')" title="Yliviivaus" style="text-decoration:line-through;font-weight:400">S</button>
         <button class="ctb-btn" onclick="insertMd('link')" title="Linkki"><i data-lucide="link" style="width:13px;height:13px"></i></button>
-        <div class="ctb-sep"></div>
+        </div>
+        </div>
         <div class="ctb-color-row" id="captureColorPicker"></div>
       </div>
       <div class="postit-field-desc" style="flex:1;min-height:0;display:flex;flex-direction:column">
@@ -820,10 +880,11 @@
       </div>
       <div class="postit-capture-foot" style="flex-shrink:0">
         <span class="postit-capture-hint">⌘ Enter ↵</span>
-        <div style="display:flex;gap:6px">
-          <button class="btn btn-danger btn-sm hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn" style="font-size:12px">Poista</button>
-          <button class="btn btn-ghost btn-sm hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn" style="font-size:12px">Arkistoi</button>
-          <button class="btn btn-ghost btn-sm" onclick="quickPostit()" style="font-size:12px" id="saveNoteBtn">Tallenna</button>
+        <div class="foot-actions">
+          <button class="btn btn-text-danger btn-sm hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn">Poista</button>
+          <button class="btn btn-outline btn-sm hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn">Arkistoi</button>
+          <button class="btn btn-primary btn-sm" onclick="quickPostit()" id="saveNoteBtn">Tallenna</button>
+          <span class="foot-version">v44</span>
         </div>
       </div>
     </div>
@@ -1100,11 +1161,16 @@
 // ── CONSTANTS ──────────────────────────────────────────────────────────────
 
 const COLORS = [
-  { name: 'Punainen',  hex: '#ff4757' },
-  { name: 'Oranssi',   hex: '#ff8c42' },
-  { name: 'Vihreä',    hex: '#2ed573' },
-  { name: 'Violetti',  hex: '#a855f7' },
+  { name: 'Koralli',   hex: '#e0707a' },
+  { name: 'Amber',     hex: '#e0a458' },
+  { name: 'Vihreä',    hex: '#6cc08b' },
+  { name: 'Lila',      hex: '#9d8cf0' },
 ];
+// v44: vanhat kirkkaat sävyt → hillityt tunnistevärit
+const LEGACY_COLOR_MAP = {
+  '#ff4757': '#e0707a', '#ff8c42': '#e0a458', '#ffa502': '#e0a458',
+  '#2ed573': '#6cc08b', '#a855f7': '#9d8cf0',
+};
 
 const DEFAULT_LABELS = ['zap','cannabis','shapes','lamp-desk'];
 function getLabels() { return (cfg && cfg.labels) ? cfg.labels : DEFAULT_LABELS; }
@@ -1347,6 +1413,7 @@ function render() {
   const fActive  = filtered(active);
   let html = '';
 
+  html += '<button class="new-note-btn" onclick="newNote()"><i data-lucide="plus"></i> Uusi muistio</button>';
   html += '<div class="list-view" id="listView">';
   if (fActive.length === 0) {
     html += '<div class="empty">Ei lappuja. Lisää uusi.</div>';
@@ -1504,9 +1571,9 @@ function card(p, mode) {
       ondragstart="dStart(event,'${p.id}')" ondragend="dEnd(event)"
       ondragover="cOver(event,'${p.id}')" ondrop="cDrop(event,'${p.id}')"
       onclick="panelCardClick('${p.id}')">
-      ${p.color ? `<div class="card-stripe" style="background:${p.color}"></div>` : ''}
       <div class="panel-card-row">
-        <i data-lucide="grip-vertical" style="width:12px;height:12px;color:var(--border);flex-shrink:0"></i>
+        <span class="row-pill" style="background:${p.color || 'transparent'}"></span>
+        <i data-lucide="grip-vertical" style="width:12px;height:12px;color:var(--muted);opacity:.5;flex-shrink:0;cursor:grab"></i>
         <span class="panel-card-title">${esc(p.title)}</span>
         <span class="panel-star${p.starred ? ' starred' : ''}" onclick="togglePanelStar('${p.id}',event)" title="${p.starred ? 'Poista tähti' : 'Merkitse tähdellä'}">
           <i data-lucide="star" style="width:13px;height:13px"></i>
@@ -2496,7 +2563,6 @@ function selectNote(id) {
   document.getElementById('postitDesc').value  = p.desc  || '';
   captureColor = p.color || '';
   refreshCaptureColorPicker();
-  document.getElementById('newNoteBtn').classList.remove('hidden');
   document.getElementById('deleteNoteBtn').classList.remove('hidden');
   document.getElementById('archiveNoteBtn').classList.remove('hidden');
   lucide.createIcons();
@@ -2522,6 +2588,10 @@ function togglePanelStar(id, e) {
 function migrateNoteTitles() {
   let changed = false;
   projects.forEach(p => {
+    if (p.color && LEGACY_COLOR_MAP[p.color.toLowerCase()]) {
+      p.color = LEGACY_COLOR_MAP[p.color.toLowerCase()];
+      changed = true;
+    }
     if (!p.desc && p.title) {
       const words = p.title.trim().split(/\s+/);
       if (words.length > 4) {
@@ -2540,7 +2610,6 @@ function newNote() {
   refreshCaptureColorPicker();
   document.getElementById('postitTitle').value = '';
   document.getElementById('postitDesc').value  = '';
-  document.getElementById('newNoteBtn').classList.add('hidden');
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
@@ -2554,7 +2623,6 @@ function deleteCurrentNote() {
   selectedNoteId = null;
   document.getElementById('postitTitle').value = '';
   document.getElementById('postitDesc').value  = '';
-  document.getElementById('newNoteBtn').classList.add('hidden');
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   triggerSave(); render();
@@ -2569,7 +2637,6 @@ function archiveCurrentNote() {
   selectedNoteId = null;
   document.getElementById('postitTitle').value = '';
   document.getElementById('postitDesc').value  = '';
-  document.getElementById('newNoteBtn').classList.add('hidden');
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   triggerSave(); render();
@@ -2684,7 +2751,7 @@ function refreshCaptureColorPicker() {
   if (!container) return;
   let html = `<button class="ctb-color-clear${!captureColor ? ' sel' : ''}" onclick="setCaptureColor('')" title="Ei väriä">×</button>`;
   COLORS.forEach(c => {
-    html += `<button class="ctb-color-swatch${captureColor === c.hex ? ' sel' : ''}" style="background:${c.hex}" onclick="setCaptureColor('${c.hex}')" title="${c.name}"></button>`;
+    html += `<button class="ctb-color-swatch${captureColor === c.hex ? ' sel' : ''}" style="--c:${c.hex}" onclick="setCaptureColor('${c.hex}')" title="${c.name}"></button>`;
   });
   container.innerHTML = html;
 }
@@ -3190,6 +3257,5 @@ if (!cfg.token || !cfg.gistId) {
   });
 }
 </script>
-<div style="position:fixed;bottom:6px;right:10px;font-size:11px;color:#3a3a3a;user-select:none">v44</div>
 </body>
 </html>
