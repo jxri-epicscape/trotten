@@ -554,6 +554,59 @@
 
     .hdr-btn.filter-active { color: var(--accent); border-color: var(--accent); }
 
+    /* ── CAPTURE TOOLBAR ── */
+    .capture-toolbar {
+      display: flex; align-items: center; gap: 2px;
+      padding: 5px 8px; flex-shrink: 0;
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; row-gap: 2px;
+    }
+    .ctb-btn {
+      min-width: 26px; height: 24px; padding: 0 5px;
+      background: none; border: none; border-radius: 4px;
+      color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+      transition: color .12s, background .12s; font-family: inherit;
+    }
+    .ctb-btn:hover { background: var(--border); color: var(--text); }
+    .ctb-sep { width: 1px; height: 14px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+    .ctb-dd-wrap { position: relative; }
+    .ctb-dd-menu {
+      position: absolute; top: calc(100% + 4px); left: 0;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--r); min-width: 110px; z-index: 160; overflow: hidden;
+      box-shadow: 0 4px 16px rgba(0,0,0,.45);
+    }
+    .ctb-dd-menu button {
+      display: block; width: 100%; text-align: left;
+      padding: 7px 11px; font-size: 12px; background: none;
+      border: none; color: var(--text); cursor: pointer; font-family: inherit;
+    }
+    .ctb-dd-menu button:hover { background: var(--border); }
+    .ctb-color-row { display: flex; align-items: center; gap: 5px; }
+    .ctb-color-swatch {
+      width: 14px; height: 14px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; flex-shrink: 0;
+      transition: transform .12s, border-color .12s;
+    }
+    .ctb-color-swatch:hover { transform: scale(1.25); }
+    .ctb-color-swatch.sel { border-color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
+    .ctb-color-clear {
+      width: 14px; height: 14px; border-radius: 50%; cursor: pointer;
+      border: 1.5px solid var(--muted); background: none; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 9px; color: var(--muted); line-height: 1;
+      transition: transform .12s, border-color .12s, color .12s;
+    }
+    .ctb-color-clear:hover { transform: scale(1.25); border-color: var(--text); color: var(--text); }
+    .ctb-color-clear.sel { border-color: var(--accent); color: var(--accent); }
+    /* Markdown table in desc */
+    .desc-table-row { display: flex; border-bottom: 1px solid var(--border); }
+    .desc-table-cell { padding: 2px 8px; border-right: 1px solid var(--border); font-size: 12px; min-width: 60px; }
+    .desc-table-cell:first-child { border-left: 1px solid var(--border); }
+    .desc-table-row:first-of-type .desc-table-cell { font-weight: 600; background: rgba(255,255,255,.04); }
+
     @media (max-width: 700px) {
       .kanban-view { grid-template-columns: 1fr; }
       .fr { grid-template-columns: 1fr; }
@@ -718,6 +771,45 @@
         <input type="text" id="postitTitle" class="postit-title-input"
           onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('postitDesc').focus()}"
           onpaste="handleTitlePaste(event)">
+      </div>
+      <!-- FORMATTING TOOLBAR -->
+      <div class="capture-toolbar" id="captureToolbar">
+        <div class="ctb-dd-wrap" id="ctbHWrap">
+          <button class="ctb-btn" onclick="toggleCtbDd('ctbHMenu')" title="Otsikko">
+            H1 <i data-lucide="chevron-down" style="width:10px;height:10px"></i>
+          </button>
+          <div class="ctb-dd-menu hidden" id="ctbHMenu">
+            <button onclick="insertMd('h1')">H1 — Pääotsikko</button>
+            <button onclick="insertMd('h2')">H2 — Alaotsikko</button>
+            <button onclick="insertMd('h3')">H3 — Pieniotsikko</button>
+          </div>
+        </div>
+        <div class="ctb-dd-wrap" id="ctbLWrap">
+          <button class="ctb-btn" onclick="toggleCtbDd('ctbLMenu')" title="Lista">
+            <i data-lucide="list" style="width:13px;height:13px"></i><i data-lucide="chevron-down" style="width:10px;height:10px"></i>
+          </button>
+          <div class="ctb-dd-menu hidden" id="ctbLMenu">
+            <button onclick="insertMd('ul')">• Luettelo</button>
+            <button onclick="insertMd('ol')">1. Numeroitu</button>
+            <button onclick="insertMd('todo')">☐ To-do</button>
+          </div>
+        </div>
+        <div class="ctb-sep"></div>
+        <button class="ctb-btn" onclick="insertMd('bold')" title="Lihavoitu" style="font-weight:700">B</button>
+        <button class="ctb-btn" onclick="insertMd('italic')" title="Kursiivi" style="font-style:italic;font-weight:400">I</button>
+        <button class="ctb-btn" onclick="insertMd('strikethrough')" title="Yliviivaus" style="text-decoration:line-through;font-weight:400">S</button>
+        <button class="ctb-btn" onclick="insertMd('link')" title="Linkki"><i data-lucide="link" style="width:13px;height:13px"></i></button>
+        <div class="ctb-dd-wrap" id="ctbTWrap">
+          <button class="ctb-btn" onclick="toggleCtbDd('ctbTMenu')" title="Taulukko">
+            <i data-lucide="table-2" style="width:13px;height:13px"></i><i data-lucide="chevron-down" style="width:10px;height:10px"></i>
+          </button>
+          <div class="ctb-dd-menu hidden" id="ctbTMenu">
+            <button onclick="insertMd('table2x2')">2 × 2</button>
+            <button onclick="insertMd('table3x3')">3 × 3</button>
+          </div>
+        </div>
+        <div class="ctb-sep"></div>
+        <div class="ctb-color-row" id="captureColorPicker"></div>
       </div>
       <div class="postit-field postit-field-desc">
         <textarea id="postitDesc" class="postit-desc-input"
@@ -1287,19 +1379,44 @@ function render() {
   lucide.createIcons();
 }
 
+function renderInline(text) {
+  text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
+  text = text.replace(/~~(.+?)~~/g, '<s>$1</s>');
+  text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--accent)" onclick="event.stopPropagation()">$1</a>');
+  return text;
+}
+
 function renderDesc(p) {
   if (!p.desc) return '';
-  return p.desc.split('\n').map((line, i) => {
+  let tableOpen = false;
+  const lines = p.desc.split('\n');
+  return lines.map((line, i) => {
     if (/^-? ?\[ \]/.test(line)) {
-      const txt = esc(line.replace(/^-? ?\[ \]\s*/, ''));
+      tableOpen = false;
+      const txt = renderInline(esc(line.replace(/^-? ?\[ \]\s*/, '')));
       return `<label class="chk-line"><input type="checkbox" onclick="toggleCheck('${esc(p.id)}',${i},event)"><span>${txt}</span></label>`;
     }
     if (/^-? ?\[x\]/i.test(line)) {
-      const txt = esc(line.replace(/^-? ?\[x\]\s*/i, ''));
+      tableOpen = false;
+      const txt = renderInline(esc(line.replace(/^-? ?\[x\]\s*/i, '')));
       return `<label class="chk-line"><input type="checkbox" checked onclick="toggleCheck('${esc(p.id)}',${i},event)"><span class="chk-done">${txt}</span></label>`;
     }
-    return `<span class="desc-plain">${esc(line)}</span>`;
-  }).join('\n');
+    if (/^# /.test(line))  { tableOpen = false; return `<span class="desc-plain" style="font-size:15px;font-weight:700;color:var(--accent);margin-top:3px">${renderInline(esc(line.slice(2)))}</span>`; }
+    if (/^## /.test(line)) { tableOpen = false; return `<span class="desc-plain" style="font-size:14px;font-weight:700;color:var(--accent)">${renderInline(esc(line.slice(3)))}</span>`; }
+    if (/^### /.test(line)){ tableOpen = false; return `<span class="desc-plain" style="font-size:13px;font-weight:700;color:var(--text)">${renderInline(esc(line.slice(4)))}</span>`; }
+    if (/^\|\s*[-:]+\s*\|/.test(line)) { tableOpen = true; return ''; }
+    if (/^\|.+\|/.test(line)) {
+      const cells = line.split('|').filter((_, ci, a) => ci > 0 && ci < a.length - 1);
+      const isFirst = !tableOpen;
+      tableOpen = true;
+      return `<span class="desc-plain desc-table-row">${cells.map(c => `<span class="desc-table-cell">${renderInline(esc(c.trim()))}</span>`).join('')}</span>`;
+    }
+    tableOpen = false;
+    if (/^- /.test(line) && !/^- \[/.test(line)) return `<span class="desc-plain" style="padding-left:10px">• ${renderInline(esc(line.slice(2)))}</span>`;
+    if (/^\d+\. /.test(line)) return `<span class="desc-plain" style="padding-left:10px">${renderInline(esc(line))}</span>`;
+    return `<span class="desc-plain">${renderInline(esc(line))}</span>`;
+  }).filter(x => x !== '').join('\n');
 }
 
 function wrapCheckbox() {
@@ -2367,6 +2484,7 @@ function handleTitlePaste(e) {
 }
 
 let selectedNoteId = null;
+let captureColor = '';
 
 function selectNote(id) {
   selectedNoteId = id;
@@ -2374,6 +2492,8 @@ function selectNote(id) {
   if (!p) return;
   document.getElementById('postitTitle').value = p.title || '';
   document.getElementById('postitDesc').value  = p.desc  || '';
+  captureColor = p.color || '';
+  refreshCaptureColorPicker();
   document.getElementById('newNoteBtn').classList.remove('hidden');
   document.getElementById('deleteNoteBtn').classList.remove('hidden');
   document.getElementById('archiveNoteBtn').classList.remove('hidden');
@@ -2414,6 +2534,8 @@ function migrateNoteTitles() {
 
 function newNote() {
   selectedNoteId = null;
+  captureColor = '';
+  refreshCaptureColorPicker();
   document.getElementById('postitTitle').value = '';
   document.getElementById('postitDesc').value  = '';
   document.getElementById('newNoteBtn').classList.add('hidden');
@@ -2464,6 +2586,7 @@ function quickPostit() {
     if (p) {
       p.title = title || p.title;
       p.desc  = desc;
+      p.color = captureColor;
       p.updatedAt = new Date().toISOString();
       triggerSave();
       render();
@@ -2479,11 +2602,13 @@ function quickPostit() {
   projects.unshift({
     id: uid(), title: title || desc, desc: title ? desc : '',
     priority: '', status: 'todo',
-    deadline: '', est: 0, logged: 0, color: '', starred: false,
+    deadline: '', est: 0, logged: 0, color: captureColor, starred: false,
     subs: [], archived: false, draft: true, createdAt: now, updatedAt: now,
   });
   if (titleEl) titleEl.value = '';
   if (descEl)  descEl.value  = '';
+  captureColor = '';
+  refreshCaptureColorPicker();
   render();
   triggerSave();
   titleEl?.focus();
@@ -2550,9 +2675,114 @@ function closeJsonMenu() {
   document.getElementById('jsonMenu').classList.add('hidden');
 }
 
+// ── CAPTURE TOOLBAR ────────────────────────────────────────────────────────
+
+function refreshCaptureColorPicker() {
+  const container = document.getElementById('captureColorPicker');
+  if (!container) return;
+  let html = `<button class="ctb-color-clear${!captureColor ? ' sel' : ''}" onclick="setCaptureColor('')" title="Ei väriä">×</button>`;
+  COLORS.forEach(c => {
+    html += `<button class="ctb-color-swatch${captureColor === c.hex ? ' sel' : ''}" style="background:${c.hex}" onclick="setCaptureColor('${c.hex}')" title="${c.name}"></button>`;
+  });
+  container.innerHTML = html;
+}
+
+function setCaptureColor(hex) {
+  captureColor = hex;
+  refreshCaptureColorPicker();
+  if (selectedNoteId) {
+    const p = projects.find(x => x.id === selectedNoteId);
+    if (p) { p.color = hex; triggerSave(); render(); const el = document.getElementById('c-'+selectedNoteId); if (el) el.classList.add('selected-note'); }
+  }
+}
+
+function toggleCtbDd(id) {
+  const menu = document.getElementById(id);
+  if (!menu) return;
+  const wasHidden = menu.classList.contains('hidden');
+  document.querySelectorAll('.ctb-dd-menu').forEach(m => m.classList.add('hidden'));
+  if (wasHidden) menu.classList.remove('hidden');
+}
+
+function closeCtbDds() {
+  document.querySelectorAll('.ctb-dd-menu').forEach(m => m.classList.add('hidden'));
+}
+
+function insertMd(type) {
+  const ta = document.getElementById('postitDesc');
+  if (!ta) return;
+  const start = ta.selectionStart, end = ta.selectionEnd;
+  const val = ta.value, sel = val.slice(start, end);
+
+  const linePrefix = (s) => (s > 0 && val[s-1] !== '\n') ? '\n' : '';
+
+  let result, pos;
+  switch (type) {
+    case 'bold':        { const t = sel||'lihavoitu'; result = `**${t}**`; ta.value = val.slice(0,start)+result+val.slice(end); ta.setSelectionRange(start+2, start+2+t.length); break; }
+    case 'italic':      { const t = sel||'kursiivi';  result = `*${t}*`;  ta.value = val.slice(0,start)+result+val.slice(end); ta.setSelectionRange(start+1, start+1+t.length); break; }
+    case 'strikethrough':{ const t = sel||'yliviivaus'; result = `~~${t}~~`; ta.value = val.slice(0,start)+result+val.slice(end); ta.setSelectionRange(start+2, start+2+t.length); break; }
+    case 'link': {
+      const url = prompt('URL:', 'https://');
+      if (!url) { ta.focus(); return; }
+      const t = sel||'linkki'; result = `[${t}](${url})`;
+      ta.value = val.slice(0,start)+result+val.slice(end);
+      ta.setSelectionRange(start+1, start+1+t.length);
+      break;
+    }
+    case 'h1': case 'h2': case 'h3': {
+      const p = linePrefix(start);
+      const lvl = type==='h1'?'# ':type==='h2'?'## ':'### ';
+      const t = sel||'Otsikko'; result = `${p}${lvl}${t}\n`;
+      ta.value = val.slice(0,start)+result+val.slice(end);
+      ta.setSelectionRange(start+result.length, start+result.length);
+      break;
+    }
+    case 'ul': {
+      const p = linePrefix(start);
+      const t = sel ? sel.split('\n').map(l => '- '+l).join('\n') : '- ';
+      result = p+t; ta.value = val.slice(0,start)+result+val.slice(end);
+      ta.setSelectionRange(start+result.length, start+result.length);
+      break;
+    }
+    case 'ol': {
+      const p = linePrefix(start);
+      const lines = sel ? sel.split('\n') : [''];
+      result = p+lines.map((l,i) => `${i+1}. ${l}`).join('\n');
+      ta.value = val.slice(0,start)+result+val.slice(end);
+      ta.setSelectionRange(start+result.length, start+result.length);
+      break;
+    }
+    case 'todo': {
+      const p = linePrefix(start);
+      const lines = sel ? sel.split('\n') : [''];
+      result = p+lines.map(l => `- [ ] ${l}`).join('\n');
+      ta.value = val.slice(0,start)+result+val.slice(end);
+      ta.setSelectionRange(start+result.length, start+result.length);
+      break;
+    }
+    case 'table2x2': {
+      const p = linePrefix(start);
+      result = `${p}| Sarake 1 | Sarake 2 |\n| --- | --- |\n| Solu 1 | Solu 2 |\n| Solu 3 | Solu 4 |\n`;
+      ta.value = val.slice(0,start)+result+val.slice(end);
+      ta.setSelectionRange(start+result.length, start+result.length);
+      break;
+    }
+    case 'table3x3': {
+      const p = linePrefix(start);
+      result = `${p}| Sarake 1 | Sarake 2 | Sarake 3 |\n| --- | --- | --- |\n| Solu 1 | Solu 2 | Solu 3 |\n| Solu 4 | Solu 5 | Solu 6 |\n`;
+      ta.value = val.slice(0,start)+result+val.slice(end);
+      ta.setSelectionRange(start+result.length, start+result.length);
+      break;
+    }
+  }
+  ta.focus();
+  closeCtbDds();
+}
+
 document.addEventListener('click', e => {
   if (!e.target.closest('.dd-wrap')) closeJsonMenu();
   if (!e.target.closest('#gistSwitcherWrap')) closeGistSwitcher();
+  if (!e.target.closest('.ctb-dd-wrap')) closeCtbDds();
 });
 
 // ── MODAL ──────────────────────────────────────────────────────────────────
@@ -2833,6 +3063,7 @@ if (cfg.gistId && !cfg.gists) {
   saveCfg();
 }
 lucide.createIcons();
+refreshCaptureColorPicker();
 
 // ── MODAL RESIZE OBSERVER ──
 (function() {
