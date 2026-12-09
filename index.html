@@ -427,6 +427,14 @@
       color: var(--muted); font-family: inherit; font-size: 14px; cursor: pointer;
     }
     .m-back-btn:hover { color: var(--text); background: var(--surface2); }
+    .m-top { display: none; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+    .m-save-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 40px; padding: 0 18px; border: none; border-radius: var(--r);
+      background: var(--accent); color: #000; font: inherit; font-size: 15px; font-weight: 600;
+      cursor: pointer;
+    }
+    .m-save-btn svg { width: 18px; height: 18px; }
     .postit-capture-hint {
       font-size: 12px; color: var(--muted); white-space: nowrap;
     }
@@ -686,7 +694,9 @@
       .capture-panel { display: none; padding: 12px; }
       body.m-edit .notes-panel { display: none; }
       body.m-edit .capture-panel { display: flex; flex: 1; min-height: 0; }
-      .m-back-btn { display: inline-flex; }
+      .m-top { display: flex; }
+      .m-back-btn { display: inline-flex; height: 40px; }
+      #saveNoteBtn { display: none; }
       .postit-capture { gap: 8px; }
       .postit-capture-hint .hint-sep, .postit-capture-hint .hint-kbd { display: none; }
       .postit-desc-input { font-size: 16px; }
@@ -761,7 +771,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v48</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v49</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -851,7 +861,10 @@
   <div class="notes-panel" id="main"></div>
   <div class="capture-panel">
     <div class="postit-capture">
-      <button class="m-back-btn" onclick="mobileBack()" title="Takaisin listaan"><i data-lucide="chevron-left"></i> Muistiot</button>
+      <div class="m-top">
+        <button class="m-back-btn" onclick="mobileBack()" title="Takaisin listaan"><i data-lucide="chevron-left"></i> Muistiot</button>
+        <button class="m-save-btn" onclick="quickPostit()" title="Tallenna"><i data-lucide="check"></i> Tallenna</button>
+      </div>
       <div style="flex-shrink:0">
         <input type="text" id="postitTitle" class="postit-title-input"
           placeholder="Otsikko"
@@ -898,6 +911,7 @@
         <button class="ctb-btn" onclick="insertMd('italic')" title="Kursiivi" style="font-style:italic;font-weight:400">I</button>
         <button class="ctb-btn" onclick="insertMd('strikethrough')" title="Yliviivaus" style="text-decoration:line-through;font-weight:400">S</button>
         <button class="ctb-btn" onclick="insertMd('link')" title="Linkki"><i data-lucide="link" style="width:13px;height:13px"></i></button>
+        <button class="ctb-btn" onclick="printNote()" title="Tulosta"><i data-lucide="printer" style="width:13px;height:13px"></i></button>
         </div>
         </div>
         <div class="ctb-color-row" id="captureColorPicker"></div>
@@ -2713,6 +2727,21 @@ function archiveCurrentNote() {
   triggerSave(); render();
   mobileShowList();
   toast('Arkistoitu!');
+}
+
+function printNote() {
+  const title = (document.getElementById('postitTitle')?.value || '').trim();
+  const body  = document.getElementById('postitDesc')?.innerHTML || '';
+  const w = window.open('', '_blank');
+  if (!w) { toast('Ponnahdusikkuna estetty.'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title || 'Muistio')}</title>
+<style>body{font:15px/1.6 system-ui,sans-serif;color:#000;background:#fff;max-width:720px;margin:32px auto;padding:0 16px}
+h1{font-size:24px;margin:0 0 16px}table{border-collapse:collapse}td,th{border:1px solid #999;padding:4px 8px}
+a{color:#000}input[type=checkbox]{margin-right:6px}</style></head>
+<body>${title ? `<h1>${esc(title)}</h1>` : ''}<div>${body}</div></body></html>`);
+  w.document.close();
+  w.focus();
+  setTimeout(() => { w.print(); }, 200);
 }
 
 function quickPostit() {
