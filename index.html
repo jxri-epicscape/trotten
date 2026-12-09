@@ -420,6 +420,13 @@
       display: flex; align-items: center; justify-content: space-between;
       border-top: 1px solid var(--border); padding-top: 16px;
     }
+    .m-back-btn {
+      display: none; align-items: center; gap: 4px; align-self: flex-start;
+      height: 32px; padding: 0 8px 0 4px; margin-left: -4px;
+      background: none; border: none; border-radius: var(--r);
+      color: var(--muted); font-family: inherit; font-size: 14px; cursor: pointer;
+    }
+    .m-back-btn:hover { color: var(--text); background: var(--surface2); }
     .postit-capture-hint {
       font-size: 12px; color: var(--muted); white-space: nowrap;
     }
@@ -672,9 +679,17 @@
       .kanban-view { grid-template-columns: 1fr; }
       .fr { grid-template-columns: 1fr; }
       .filter-panel .search { width: 100%; }
-      .app-body { flex-direction: column; height: auto; overflow: visible; }
-      .notes-panel { width: 100%; max-width: 100%; border-right: none; border-bottom: 1px solid var(--border); }
-      .capture-panel { padding: 16px; }
+      body { height: 100dvh; }
+      /* Mobiili: joko lista tai editori koko ruudulla */
+      .app-body { flex-direction: column; overflow: hidden; }
+      .notes-panel { width: 100%; max-width: 100%; flex: 1; border-right: none; }
+      .capture-panel { display: none; padding: 12px; }
+      body.m-edit .notes-panel { display: none; }
+      body.m-edit .capture-panel { display: flex; flex: 1; min-height: 0; }
+      .m-back-btn { display: inline-flex; }
+      .postit-capture { gap: 8px; }
+      .postit-capture-hint .hint-sep, .postit-capture-hint .hint-kbd { display: none; }
+      .postit-desc-input { font-size: 16px; }
     }
 
     /* ── CALENDAR ── */
@@ -746,7 +761,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v47</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v48</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -836,6 +851,7 @@
   <div class="notes-panel" id="main"></div>
   <div class="capture-panel">
     <div class="postit-capture">
+      <button class="m-back-btn" onclick="mobileBack()" title="Takaisin listaan"><i data-lucide="chevron-left"></i> Muistiot</button>
       <div style="flex-shrink:0">
         <input type="text" id="postitTitle" class="postit-title-input"
           placeholder="Otsikko"
@@ -893,7 +909,7 @@
           oninput="edCleanEmpty(this);updateNoteCount()" onpaste="edPaste(event)"></div>
       </div>
       <div class="postit-capture-foot" style="flex-shrink:0">
-        <span class="postit-capture-hint"><span id="noteCount" title="sanat / merkit">0 sanaa / 0 merkkiä</span><span class="hint-sep">·</span>⌘ Enter ↵</span>
+        <span class="postit-capture-hint"><span id="noteCount" title="sanat / merkit">0 sanaa / 0 merkkiä</span><span class="hint-sep">·</span><span class="hint-kbd">⌘ Enter ↵</span></span>
         <div class="foot-actions">
           <button class="btn btn-foot btn-foot-danger hidden" onclick="deleteCurrentNote()" id="deleteNoteBtn">Poista</button>
           <button class="btn btn-foot hidden" onclick="archiveCurrentNote()" id="archiveNoteBtn">Arkistoi</button>
@@ -2577,6 +2593,35 @@ function updateNoteCount() {
 let selectedNoteId = null;
 let captureColor = '';
 
+// ── MOBIILINÄKYMÄ: lista ↔ editori ─────────────────────────────────────────
+const isMobile = () => window.matchMedia('(max-width: 700px)').matches;
+let editSnapshot = '';
+const editState = () => (document.getElementById('postitTitle').value || '') + ' ' + getEdMd() + ' ' + captureColor;
+
+function mobileOpenEditor() {
+  editSnapshot = editState();
+  if (!isMobile() || document.body.classList.contains('m-edit')) return;
+  document.body.classList.add('m-edit');
+  history.pushState({ mEdit: true }, '');
+}
+
+function mobileShowList() {
+  if (!document.body.classList.contains('m-edit')) return;
+  document.body.classList.remove('m-edit');
+  if (history.state && history.state.mEdit) history.back();
+}
+
+// Takaisin-nappi ja puhelimen oma takaisin-ele tallentavat muutokset
+function mobileBack() {
+  if (editState() !== editSnapshot) quickPostit();
+  mobileShowList();
+}
+window.addEventListener('popstate', () => {
+  if (!document.body.classList.contains('m-edit')) return;
+  if (editState() !== editSnapshot) quickPostit();
+  document.body.classList.remove('m-edit');
+});
+
 function selectNote(id) {
   selectedNoteId = id;
   const p = projects.find(x => x.id === id);
@@ -2591,7 +2636,9 @@ function selectNote(id) {
   document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
   const el = document.getElementById('c-' + id);
   if (el) el.classList.add('selected-note');
-  document.getElementById('postitDesc').focus();
+  mobileOpenEditor();
+  // Mobiilissa ei avata näppäimistöä heti, jotta muistion voi lukea
+  if (!isMobile()) document.getElementById('postitDesc').focus();
 }
 
 function togglePanelStar(id, e) {
@@ -2635,6 +2682,7 @@ function newNote() {
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   document.querySelectorAll('.notes-panel .card').forEach(c => c.classList.remove('selected-note'));
+  mobileOpenEditor();
   document.getElementById('postitTitle').focus();
 }
 
@@ -2648,6 +2696,7 @@ function deleteCurrentNote() {
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   triggerSave(); render();
+  mobileShowList();
   toast('Poistettu!');
 }
 
@@ -2662,6 +2711,7 @@ function archiveCurrentNote() {
   document.getElementById('deleteNoteBtn').classList.add('hidden');
   document.getElementById('archiveNoteBtn').classList.add('hidden');
   triggerSave(); render();
+  mobileShowList();
   toast('Arkistoitu!');
 }
 
@@ -2684,6 +2734,7 @@ function quickPostit() {
       // Re-highlight after render
       const el = document.getElementById('c-' + selectedNoteId);
       if (el) el.classList.add('selected-note');
+      editSnapshot = editState();
       toast('Muistio päivitetty!');
     }
     return;
@@ -2702,7 +2753,8 @@ function quickPostit() {
   refreshCaptureColorPicker();
   render();
   triggerSave();
-  titleEl?.focus();
+  editSnapshot = editState();
+  if (isMobile()) mobileShowList(); else titleEl?.focus();
   toast('Lappu lisätty!');
 }
 
