@@ -1,15 +1,14 @@
 {
   "repos": [
-    { "name": "TVP", "path": "C:/Users/Jxri/tilaajavastuupaketti" },
-    { "name": "Epic Scape", "path": "C:/Users/Jxri/epic scape" },
-    { "name": "Epic Scape Admin", "path": "C:/Users/Jxri/EpicScapeAdmin" },
-    { "name": "ES-Email", "path": "C:/Users/Jxri/ES-Email" },
-    { "name": "Trotten", "path": "C:/Users/Jxri/Trotten" },
-    { "name": "Krasis", "path": "C:/Users/Jxri/Krasis" },
-    { "name": "Obscurium", "path": "C:/Users/Jxri/Obscurium" },
-    { "name": "Kantelut", "path": "C:/Users/Jxri/Kantelut" },
-    { "name": "CMX", "path": "C:/Users/Jxri/CMX" },
-    { "name": "Stockman", "path": "C:/Users/Jxri/Stockman" },
-    { "name": "Capone", "path": "C:/Users/Jxri/capone" }
+    { "name": "TVP", "path": "C:/Users/Jxri/dev/tilaajavastuupaketti" },
+    { "name": "Epic Scape", "path": "C:/Users/Jxri/dev/epicscape-monorepo" },
+    { "name": "Epic Scape Admin", "path": "C:/Users/Jxri/dev/epicscape-admin" },
+    { "name": "Megadesk", "path": "C:/Users/Jxri/dev/megadesk" },
+    { "name": "Trotten", "path": "C:/Users/Jxri/dev/trotten" },
+    { "name": "Krasis", "path": "C:/Users/Jxri/dev/krasis" },
+    { "name": "Obscurium", "path": "C:/Users/Jxri/dev/obscurium" },
+    { "name": "Kantelut", "path": "C:/Users/Jxri/dev/kantelut" },
+    { "name": "Stockman", "path": "C:/Users/Jxri/dev/stockman" },
+    { "name": "Capone", "path": "C:/Users/Jxri/dev/capone" }
   ]
 }
