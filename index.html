@@ -771,7 +771,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v49</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v50</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -1282,21 +1282,133 @@ function gistHeaders() {
   };
 }
 
+// ── SYNKKA ──
+// Gistissä on koko data. baseProjects = viimeisin tila, jonka tiedetään olevan gistissä,
+// remoteStamp = gistin updated_at silloin. Kun gist on muuttunut toisella laitteella,
+// paikalliset ja gistin muutokset yhdistetään lappu kerrallaan (mergeProjects).
+let baseProjects = [];
+let remoteStamp  = '';
+let saving  = false;
+let syncing = false;
+let lastSyncAt = 0;
+
+const snapshotOf = arr => JSON.parse(JSON.stringify(arr));
+
+async function fetchGist() {
+  const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, { headers: gistHeaders(), cache: 'no-store' });
+  if (!res.ok) throw new Error(res.status);
+  const data = await res.json();
+  const file = data.files[FILENAME];
+  let content = file?.content;
+  if (file?.truncated && file.raw_url) content = await (await fetch(file.raw_url, { cache: 'no-store' })).text();
+  const parsed = content ? JSON.parse(content) : {};
+  return { projects: parsed.projects || [], stamp: data.updated_at || '' };
+}
+
+// Kolmisuuntainen yhdistys: lappu, jota vain toinen puoli on muuttanut, otetaan siltä.
+// Jos molemmat ovat muuttaneet samaa lappua, uudempi updatedAt voittaa (tasapelissä paikallinen).
+// Jos toinen poisti ja toinen muokkasi, muokattu jää.
+function mergeProjects(base, local, remote) {
+  const key = p => JSON.stringify(p);
+  const B = new Map(base.map(p => [p.id, p]));
+  const L = new Map(local.map(p => [p.id, p]));
+  const R = new Map(remote.map(p => [p.id, p]));
+  const same = (a, b) => (a && b) ? key(a) === key(b) : (!a && !b);
+  const pick = id => {
+    const b = B.get(id), l = L.get(id), r = R.get(id);
+    if (same(b, l)) return r;
+    if (same(b, r)) return l;
+    if (l && r) return (r.updatedAt || '') > (l.updatedAt || '') ? r : l;
+    return l || r;
+  };
+  // Järjestys: jos paikallinen järjestys on ennallaan, gistin järjestys, muuten paikallinen.
+  // Toisen puolen uudet laput tulevat edeltäjänsä perään (tai alkuun).
+  const localOrderSame = base.map(p => p.id).join() === local.map(p => p.id).join();
+  const primary   = (localOrderSame ? remote : local).map(p => p.id);
+  const secondary = (localOrderSame ? local : remote).map(p => p.id);
+  const ids = [...primary];
+  secondary.forEach((id, i) => {
+    if (ids.includes(id)) return;
+    const prev = i > 0 ? ids.indexOf(secondary[i - 1]) : -1;
+    ids.splice(prev + 1, 0, id);
+  });
+  return ids.map(pick).filter(Boolean);
+}
+
+// Päivittää listan ja editorin yhdistyksen jälkeen koskematta keskeneräiseen kirjoitukseen.
+function refreshAfterMerge(prevSelected) {
+  render();
+  if (!selectedNoteId) return;
+  const p = projects.find(x => x.id === selectedNoteId);
+  if (!p) {
+    // Lappu poistettiin toisella laitteella: editorin teksti jää, tallennus tekee siitä uuden lapun.
+    selectedNoteId = null;
+    document.getElementById('deleteNoteBtn').classList.add('hidden');
+    document.getElementById('archiveNoteBtn').classList.add('hidden');
+    return;
+  }
+  const el = document.getElementById('c-' + p.id);
+  if (el) el.classList.add('selected-note');
+  if (p !== prevSelected && editState() === editSnapshot) {
+    document.getElementById('postitTitle').value = p.title || '';
+    setEdMd(p.desc || '');
+    captureColor = p.color || '';
+    refreshCaptureColorPicker();
+    editSnapshot = editState();
+  }
+}
+
+function mergeRemote(remote) {
+  const prevSelected = selectedNoteId ? projects.find(x => x.id === selectedNoteId) : null;
+  projects = mergeProjects(baseProjects, projects, remote.projects);
+  baseProjects = snapshotOf(remote.projects);
+  remoteStamp  = remote.stamp;
+  refreshAfterMerge(prevSelected);
+}
+
 async function loadFromGist() {
   setStatus('Ladataan...');
   try {
-    const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, { headers: gistHeaders() });
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
-    const content = data.files[FILENAME]?.content;
-    const parsed = content ? JSON.parse(content) : {};
-    projects = parsed.projects || [];
+    const remote = await fetchGist();
+    projects     = remote.projects;
+    baseProjects = snapshotOf(remote.projects);
+    remoteStamp  = remote.stamp;
+    lastSyncAt   = Date.now();
     view     = 'list';
     setStatus('');
   } catch(e) {
     setStatus('⚠ Latausvirhe', true);
   }
 }
+
+// Hakee toisten laitteiden muutokset. Ei tee mitään, jos oma tallennus on kesken tai tulossa.
+async function syncFromGist(force = false) {
+  if (!cfg.token || !cfg.gistId || syncing || saving || saveTimer) return;
+  if (!force && Date.now() - lastSyncAt < 5000) return;
+  syncing = true;
+  lastSyncAt = Date.now();
+  try {
+    const remote = await fetchGist();
+    if (saving || saveTimer) return;            // muokattiin haun aikana: tallennus yhdistää itse
+    if (remote.stamp && remote.stamp === remoteStamp) return;
+    const before = JSON.stringify(projects);
+    mergeRemote(remote);
+    // Paikallisia muutoksia, jotka eivät ole gistissä (esim. aiempi tallennus epäonnistui)
+    if (JSON.stringify(projects) !== JSON.stringify(remote.projects)) triggerSave();
+    else if (JSON.stringify(projects) !== before) toast('Päivitetty toiselta laitteelta');
+  } catch(e) {
+  } finally {
+    syncing = false;
+  }
+}
+
+window.addEventListener('focus', () => syncFromGist());
+window.addEventListener('pageshow', e => { if (e.persisted) syncFromGist(true); });
+window.addEventListener('online', () => syncFromGist(true));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncFromGist(); });
+// Megadesk kertoo, kun Trotten-näkymä avataan (iframe pysyy muuten auki päiväkausia)
+window.addEventListener('message', e => { if (e.data === 'trotten:sync') syncFromGist(true); });
+setInterval(() => { if (document.visibilityState === 'visible') syncFromGist(true); }, 60000);
 
 function triggerSave() {
   clearTimeout(saveTimer);
@@ -1305,18 +1417,33 @@ function triggerSave() {
 }
 
 async function doSave() {
+  saveTimer = null;
+  if (saving) { triggerSave(); return; }
+  saving = true;
   try {
-    const content = JSON.stringify({ projects, view }, null, 2);
+    // Ennen tallennusta: jos gist on muuttunut toisella laitteella, yhdistetään ensin
+    const remote = await fetchGist();
+    if (remote.stamp !== remoteStamp) mergeRemote(remote);
+    const sent = snapshotOf(projects);
+    const content = JSON.stringify({ projects: sent, view }, null, 2);
     const res = await fetch(`https://api.github.com/gists/${cfg.gistId}`, {
       method: 'PATCH',
       headers: gistHeaders(),
       body: JSON.stringify({ files: { [FILENAME]: { content } } }),
     });
     if (!res.ok) throw new Error(res.status);
-    setStatus('✓');
-    setTimeout(() => setStatus(''), 2000);
+    const data = await res.json();
+    baseProjects = sent;
+    remoteStamp  = data.updated_at || '';
+    lastSyncAt   = Date.now();
+    if (!saveTimer) {
+      setStatus('✓');
+      setTimeout(() => { if (!saveTimer && !saving) setStatus(''); }, 2000);
+    }
   } catch(e) {
     setStatus('⚠ Tallennusvirhe', true);
+  } finally {
+    saving = false;
   }
 }
 
