@@ -658,6 +658,10 @@
     }
     .ctb-dd-menu button:hover { background: var(--border); }
     .ctb-btn.ctb-caret { min-width: 14px !important; padding: 0 1px; margin-left: -3px; }
+    .ctb-btn.pen-on { background: var(--border); color: var(--text); box-shadow: inset 0 0 0 1px var(--muted); }
+    .pen-icon { display: inline-flex; padding: 1px 2px; border-radius: 3px; border-bottom: 2px solid transparent; }
+    .ctb-dd-menu .dd-head { padding: 6px 11px 2px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    #postitDesc.pen-active { cursor: text; caret-color: transparent; }
     .sk-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; background: var(--muted); }
     .ctb-color-row { display: flex; align-items: center; gap: 2px; margin-left: auto; }
     /* 24px kosketusalue, 14px värillinen ympyrä */
@@ -773,7 +777,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v51</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v52</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -911,10 +915,11 @@
         <div class="ctb-group">
         <button class="ctb-btn" onclick="insertMd('bold')" title="Lihavoitu" style="font-weight:700">B</button>
         <button class="ctb-btn" onclick="insertMd('italic')" title="Kursiivi" style="font-style:italic;font-weight:400">I</button>
+        <button class="ctb-btn" onmousedown="event.preventDefault()" onclick="insertMd('strikethrough')" title="Yliviivaus"><span id="strikeIcon" style="text-decoration:line-through;text-decoration-thickness:2px;font-weight:400">S</span></button>
         <div class="ctb-dd-wrap" style="display:flex;align-items:center">
-          <button class="ctb-btn" onmousedown="event.preventDefault()" onclick="insertMd('strikethrough')" title="Yliviivaus valitulla värillä"><span id="strikeIcon" style="text-decoration:line-through;text-decoration-thickness:2px;font-weight:400">S</span></button>
-          <button class="ctb-btn ctb-caret" onmousedown="event.preventDefault()" onclick="toggleCtbDd('ctbSMenu')" title="Yliviivauksen väri"><i data-lucide="chevron-down" style="width:10px;height:10px"></i></button>
-          <div class="ctb-dd-menu hidden" id="ctbSMenu"></div>
+          <button class="ctb-btn" id="penBtn" onmousedown="event.preventDefault()" onclick="togglePen()" title="Korostuskynä päälle/pois: kun päällä, valittu teksti merkitään heti (Esc lopettaa)"><span id="penIcon" class="pen-icon"><i data-lucide="highlighter" style="width:13px;height:13px"></i></span></button>
+          <button class="ctb-btn ctb-caret" onmousedown="event.preventDefault()" onclick="toggleCtbDd('ctbSMenu')" title="Kynän tyyppi ja väri"><i data-lucide="chevron-down" style="width:10px;height:10px"></i></button>
+          <div class="ctb-dd-menu hidden" id="ctbSMenu" style="min-width:150px"></div>
         </div>
         <button class="ctb-btn" onclick="insertMd('link')" title="Linkki"><i data-lucide="link" style="width:13px;height:13px"></i></button>
         <button class="ctb-btn" onclick="printNote()" title="Tulosta"><i data-lucide="printer" style="width:13px;height:13px"></i></button>
@@ -1228,6 +1233,17 @@ const STRIKE_COLORS = {
   green:  { name: 'Vihreä',   hex: '#30a46c' },
   orange: { name: 'Oranssi',  hex: '#f5a524' },
 };
+const HL_COLORS = {
+  yellow: { name: 'Keltainen', css: 'rgba(250, 204, 21, 0.4)' },
+  green:  { name: 'Vihreä',    css: 'rgba(48, 164, 108, 0.4)' },
+  blue:   { name: 'Sininen',   css: 'rgba(62, 142, 247, 0.4)' },
+  pink:   { name: 'Pinkki',    css: 'rgba(236, 72, 153, 0.4)' },
+};
+const HL_RE = /==(?:\{(\w+)\})?(?=\S)(.+?)(?<=\S)==/g;
+function hlHtml(c, inner) {
+  const h = HL_COLORS[c] || HL_COLORS.yellow;
+  return `<span style="background-color:${h.css};border-radius:2px">${inner}</span>`;
+}
 const STRIKE_RE = /~~(?:\{(\w+)\})?(.+?)~~/g;
 let strikeColor = localStorage.getItem('trotten-strike-color') || 'red';
 if (strikeColor && !STRIKE_COLORS[strikeColor]) strikeColor = '';
@@ -1639,6 +1655,7 @@ function renderInline(text) {
   text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
   text = text.replace(STRIKE_RE, (_, c, t) => strikeHtml(c, t));
+  text = text.replace(HL_RE, (_, c, t) => hlHtml(c, t));
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--accent)" onclick="event.stopPropagation()">$1</a>');
   return text;
 }
@@ -3046,28 +3063,117 @@ function applyStrike(c) {
   hits().forEach(el => setStrikeColorOn(el, c));
 }
 
+// ── KYNÄ: korostus/yliviivaus lennosta ─────────────────────────────────────
+// Kun kynä on päällä, jokainen tekstivalinta editorissa merkitään heti.
+
+let pen = { on: false, kind: 'hl', color: 'yellow' };
+try { Object.assign(pen, JSON.parse(localStorage.getItem('trotten-pen') || '{}'), { on: false }); } catch {}
+
+let _hlNorm = null;
+function hlKeyOf(bg) {
+  if (!bg) return '';
+  if (!_hlNorm) {
+    _hlNorm = {};
+    const d = document.createElement('span');
+    for (const [k, v] of Object.entries(HL_COLORS)) { d.style.backgroundColor = v.css; _hlNorm[d.style.backgroundColor] = k; }
+  }
+  const d = document.createElement('span'); d.style.backgroundColor = bg;
+  return _hlNorm[d.style.backgroundColor] || '';
+}
+
+function edSelInEditor() {
+  const ed = document.getElementById('postitDesc');
+  const sel = window.getSelection();
+  return ed && sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode) && ed.contains(sel.focusNode) ? sel : null;
+}
+
+function applyHighlight(c) {
+  const cur = hlKeyOf(document.queryCommandValue('backColor') || document.queryCommandValue('hiliteColor'));
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand('hiliteColor', false, cur === c ? 'transparent' : HL_COLORS[c].css);
+  document.execCommand('styleWithCSS', false, false);
+}
+
+function eraseMarks() {
+  document.execCommand('styleWithCSS', false, true);
+  document.execCommand('hiliteColor', false, 'transparent');
+  document.execCommand('styleWithCSS', false, false);
+  if (document.queryCommandState('strikeThrough')) document.execCommand('strikeThrough');
+}
+
+function penApply() {
+  if (!pen.on) return;
+  const sel = edSelInEditor();
+  if (!sel) return;
+  if (pen.kind === 'hl') applyHighlight(pen.color);
+  else if (pen.kind === 'strike') applyStrike(pen.color);
+  else eraseMarks();
+  sel.collapseToEnd();
+  document.getElementById('postitDesc').dispatchEvent(new Event('input'));
+}
+
+function togglePen(force) {
+  pen.on = typeof force === 'boolean' ? force : !pen.on;
+  refreshStrikeUi();
+  if (pen.on) penApply();
+}
+
 function refreshStrikeUi() {
   const icon = document.getElementById('strikeIcon');
   if (icon) icon.style.textDecorationColor = STRIKE_COLORS[strikeColor]?.hex || '';
+  const btn = document.getElementById('penBtn');
+  if (btn) btn.classList.toggle('pen-on', pen.on);
+  document.getElementById('postitDesc')?.classList.toggle('pen-active', pen.on);
+  const pi = document.getElementById('penIcon');
+  if (pi) {
+    pi.style.background = pen.kind === 'hl' ? HL_COLORS[pen.color]?.css || '' : '';
+    pi.style.borderBottomColor = pen.kind === 'strike' ? (STRIKE_COLORS[pen.color]?.hex || 'currentColor') : 'transparent';
+  }
   const menu = document.getElementById('ctbSMenu');
   if (!menu) return;
-  const item = (key, name, hex) =>
-    `<button onmousedown="event.preventDefault()" onclick="pickStrikeColor('${key}')"${strikeColor === key ? ' style="font-weight:600"' : ''}><span class="sk-dot"${hex ? ` style="background:${hex}"` : ''}></span>${name}</button>`;
-  menu.innerHTML = Object.entries(STRIKE_COLORS).map(([k, v]) => item(k, v.name, v.hex)).join('') + item('', 'Tekstin väri', '');
+  const item = (kind, key, name, dot) => {
+    const sel = pen.kind === kind && pen.color === key;
+    return `<button onmousedown="event.preventDefault()" onclick="pickPen('${kind}','${key}')"${sel ? ' style="font-weight:600"' : ''}><span class="sk-dot" style="${dot}"></span>${name}</button>`;
+  };
+  menu.innerHTML =
+    '<div class="dd-head">Korostus</div>' +
+    Object.entries(HL_COLORS).map(([k, v]) => item('hl', k, v.name, `background:${v.css.replace('0.4', '1')}`)).join('') +
+    '<div class="dd-head">Yliviivaus</div>' +
+    Object.entries(STRIKE_COLORS).map(([k, v]) => item('strike', k, v.name, `background:${v.hex}`)).join('') +
+    item('strike', '', 'Tekstin väri', '') +
+    '<div class="dd-head">Muut</div>' +
+    item('erase', '', 'Pyyhekumi', 'background:none;border:1px solid var(--muted)');
 }
 
-function pickStrikeColor(c) {
-  strikeColor = c;
-  localStorage.setItem('trotten-strike-color', c);
-  refreshStrikeUi();
+function pickPen(kind, color) {
+  pen.kind = kind; pen.color = color; pen.on = true;
+  if (kind === 'strike') { strikeColor = color; localStorage.setItem('trotten-strike-color', color); }
+  localStorage.setItem('trotten-pen', JSON.stringify({ kind, color }));
   closeCtbDds();
-  const ed = document.getElementById('postitDesc');
-  const sel = window.getSelection();
-  if (ed && sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode)) {
-    applyStrike(c);
-    ed.dispatchEvent(new Event('input'));
-  }
+  refreshStrikeUi();
+  penApply();
 }
+
+(function initPen() {
+  const ed = document.getElementById('postitDesc');
+  if (!ed) return;
+  let down = false, t = null;
+  ed.addEventListener('pointerdown', () => { down = true; });
+  document.addEventListener('pointerup', () => {
+    if (!down) return;
+    down = false;
+    if (pen.on) setTimeout(penApply, 0);
+  });
+  // Kosketusnäytöt: valinta tehdään kahvoilla, joten merkitään kun valinta asettuu
+  if (matchMedia('(pointer: coarse)').matches) {
+    document.addEventListener('selectionchange', () => {
+      if (!pen.on) return;
+      clearTimeout(t);
+      t = setTimeout(() => { if (!down) penApply(); }, 700);
+    });
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pen.on) togglePen(false); });
+})();
 
 function setCaptureColor(hex) {
   captureColor = hex;
@@ -3099,6 +3205,7 @@ function mdInlineToHtml(line) {
   t = t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   t = t.replace(/\*(.+?)\*/g, '<i>$1</i>');
   t = t.replace(STRIKE_RE, (_, c, t2) => strikeHtml(c, t2));
+  t = t.replace(HL_RE, (_, c, t2) => hlHtml(c, t2));
   return t;
 }
 
@@ -3138,6 +3245,8 @@ function nodeToMd(n) {
     const bold   = tag === 'B' || tag === 'STRONG' || st.fontWeight === 'bold' || +st.fontWeight >= 600;
     const ital   = tag === 'I' || tag === 'EM' || st.fontStyle === 'italic';
     const strike = tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || (st.textDecoration || '').includes('line-through');
+    const hl = hlKeyOf(st.backgroundColor);
+    if (hl) inner = wrapMd(inner, hl === 'yellow' ? '==' : `=={${hl}}`, '==');
     if (strike) {
       const sc = STRIKE_COLORS[c.dataset?.c] ? c.dataset.c : '';
       inner = wrapMd(inner, sc ? `~~{${sc}}` : '~~', '~~');
