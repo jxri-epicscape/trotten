@@ -657,6 +657,8 @@
       border: none; color: var(--text); cursor: pointer; font-family: inherit;
     }
     .ctb-dd-menu button:hover { background: var(--border); }
+    .ctb-btn.ctb-caret { min-width: 14px !important; padding: 0 1px; margin-left: -3px; }
+    .sk-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: -1px; background: var(--muted); }
     .ctb-color-row { display: flex; align-items: center; gap: 2px; margin-left: auto; }
     /* 24px kosketusalue, 14px värillinen ympyrä */
     .ctb-color-swatch, .ctb-color-clear {
@@ -771,7 +773,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v50</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v51</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -909,7 +911,11 @@
         <div class="ctb-group">
         <button class="ctb-btn" onclick="insertMd('bold')" title="Lihavoitu" style="font-weight:700">B</button>
         <button class="ctb-btn" onclick="insertMd('italic')" title="Kursiivi" style="font-style:italic;font-weight:400">I</button>
-        <button class="ctb-btn" onclick="insertMd('strikethrough')" title="Yliviivaus" style="text-decoration:line-through;font-weight:400">S</button>
+        <div class="ctb-dd-wrap" style="display:flex;align-items:center">
+          <button class="ctb-btn" onmousedown="event.preventDefault()" onclick="insertMd('strikethrough')" title="Yliviivaus valitulla värillä"><span id="strikeIcon" style="text-decoration:line-through;text-decoration-thickness:2px;font-weight:400">S</span></button>
+          <button class="ctb-btn ctb-caret" onmousedown="event.preventDefault()" onclick="toggleCtbDd('ctbSMenu')" title="Yliviivauksen väri"><i data-lucide="chevron-down" style="width:10px;height:10px"></i></button>
+          <div class="ctb-dd-menu hidden" id="ctbSMenu"></div>
+        </div>
         <button class="ctb-btn" onclick="insertMd('link')" title="Linkki"><i data-lucide="link" style="width:13px;height:13px"></i></button>
         <button class="ctb-btn" onclick="printNote()" title="Tulosta"><i data-lucide="printer" style="width:13px;height:13px"></i></button>
         </div>
@@ -1214,6 +1220,17 @@ const LEGACY_COLOR_MAP = {
   '#ff4757': '#e0707a', '#ff8c42': '#e0a458', '#ffa502': '#e0a458',
   '#2ed573': '#6cc08b', '#a855f7': '#9d8cf0',
 };
+
+// Värillinen yliviivaus: ~~{red}teksti~~
+const STRIKE_COLORS = {
+  red:    { name: 'Punainen', hex: '#e5484d' },
+  blue:   { name: 'Sininen',  hex: '#3e8ef7' },
+  green:  { name: 'Vihreä',   hex: '#30a46c' },
+  orange: { name: 'Oranssi',  hex: '#f5a524' },
+};
+const STRIKE_RE = /~~(?:\{(\w+)\})?(.+?)~~/g;
+let strikeColor = localStorage.getItem('trotten-strike-color') || 'red';
+if (strikeColor && !STRIKE_COLORS[strikeColor]) strikeColor = '';
 
 const DEFAULT_LABELS = ['zap','cannabis','shapes','lamp-desk'];
 function getLabels() { return (cfg && cfg.labels) ? cfg.labels : DEFAULT_LABELS; }
@@ -1621,7 +1638,7 @@ function render() {
 function renderInline(text) {
   text = text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   text = text.replace(/\*(.+?)\*/g, '<em>$1</em>');
-  text = text.replace(/~~(.+?)~~/g, '<s>$1</s>');
+  text = text.replace(STRIKE_RE, (_, c, t) => strikeHtml(c, t));
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" style="color:var(--accent)" onclick="event.stopPropagation()">$1</a>');
   return text;
 }
@@ -2986,6 +3003,72 @@ function refreshCaptureColorPicker() {
   container.innerHTML = html;
 }
 
+// ── VÄRILLINEN YLIVIIVAUS ──────────────────────────────────────────────────
+// Markdown: ~~teksti~~ (oletus) tai ~~{red}teksti~~ (värillinen).
+
+
+function strikeHtml(c, inner) {
+  const sc = STRIKE_COLORS[c];
+  return sc
+    ? `<s data-c="${c}" style="text-decoration-color:${sc.hex};text-decoration-thickness:2px">${inner}</s>`
+    : `<s>${inner}</s>`;
+}
+
+function setStrikeColorOn(el, c) {
+  const sc = STRIKE_COLORS[c];
+  if (sc) {
+    el.dataset.c = c;
+    el.style.textDecorationColor = sc.hex;
+    el.style.textDecorationThickness = '2px';
+  } else {
+    delete el.dataset.c;
+    el.style.textDecorationColor = '';
+    el.style.textDecorationThickness = '';
+  }
+}
+
+function applyStrike(c) {
+  const ed = document.getElementById('postitDesc');
+  const sel = window.getSelection();
+  if (!ed || !sel.rangeCount || sel.isCollapsed || !ed.contains(sel.anchorNode)) {
+    document.execCommand('strikeThrough');
+    return;
+  }
+  const hits = () => [...ed.querySelectorAll('s,strike,del')].filter(el => sel.containsNode(el, true));
+  if (document.queryCommandState('strikeThrough')) {
+    const h = hits();
+    // Jo yliviivattu eri värillä → vaihda väri; samalla värillä → poista viiva
+    if (h.length && h.some(el => (el.dataset.c || '') !== (c || ''))) { h.forEach(el => setStrikeColorOn(el, c)); return; }
+    document.execCommand('strikeThrough');
+    return;
+  }
+  document.execCommand('strikeThrough');
+  hits().forEach(el => setStrikeColorOn(el, c));
+}
+
+function refreshStrikeUi() {
+  const icon = document.getElementById('strikeIcon');
+  if (icon) icon.style.textDecorationColor = STRIKE_COLORS[strikeColor]?.hex || '';
+  const menu = document.getElementById('ctbSMenu');
+  if (!menu) return;
+  const item = (key, name, hex) =>
+    `<button onmousedown="event.preventDefault()" onclick="pickStrikeColor('${key}')"${strikeColor === key ? ' style="font-weight:600"' : ''}><span class="sk-dot"${hex ? ` style="background:${hex}"` : ''}></span>${name}</button>`;
+  menu.innerHTML = Object.entries(STRIKE_COLORS).map(([k, v]) => item(k, v.name, v.hex)).join('') + item('', 'Tekstin väri', '');
+}
+
+function pickStrikeColor(c) {
+  strikeColor = c;
+  localStorage.setItem('trotten-strike-color', c);
+  refreshStrikeUi();
+  closeCtbDds();
+  const ed = document.getElementById('postitDesc');
+  const sel = window.getSelection();
+  if (ed && sel.rangeCount && !sel.isCollapsed && ed.contains(sel.anchorNode)) {
+    applyStrike(c);
+    ed.dispatchEvent(new Event('input'));
+  }
+}
+
 function setCaptureColor(hex) {
   captureColor = hex;
   refreshCaptureColorPicker();
@@ -3015,7 +3098,7 @@ function mdInlineToHtml(line) {
   t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   t = t.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
   t = t.replace(/\*(.+?)\*/g, '<i>$1</i>');
-  t = t.replace(/~~(.+?)~~/g, '<s>$1</s>');
+  t = t.replace(STRIKE_RE, (_, c, t2) => strikeHtml(c, t2));
   return t;
 }
 
@@ -3028,10 +3111,10 @@ function setEdMd(md) {
 
 // Kääri merkeillä niin, että välilyönnit jäävät merkkien ulkopuolelle
 // ja jokainen rivi saa omat merkkinsä (markdown-renderöinti on rivikohtainen).
-function wrapMd(inner, m) {
+function wrapMd(inner, m, close = m) {
   return inner.split('\n').map(part => {
     const x = part.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    return x[2] ? x[1] + m + x[2] + m + x[3] : part;
+    return x[2] ? x[1] + m + x[2] + close + x[3] : part;
   }).join('\n');
 }
 
@@ -3055,7 +3138,10 @@ function nodeToMd(n) {
     const bold   = tag === 'B' || tag === 'STRONG' || st.fontWeight === 'bold' || +st.fontWeight >= 600;
     const ital   = tag === 'I' || tag === 'EM' || st.fontStyle === 'italic';
     const strike = tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || (st.textDecoration || '').includes('line-through');
-    if (strike) inner = wrapMd(inner, '~~');
+    if (strike) {
+      const sc = STRIKE_COLORS[c.dataset?.c] ? c.dataset.c : '';
+      inner = wrapMd(inner, sc ? `~~{${sc}}` : '~~', '~~');
+    }
     if (ital)   inner = wrapMd(inner, '*');
     if (bold)   inner = wrapMd(inner, '**');
     s += inner;
@@ -3107,7 +3193,7 @@ function insertMd(type) {
   switch (type) {
     case 'bold':          document.execCommand('bold'); break;
     case 'italic':        document.execCommand('italic'); break;
-    case 'strikethrough': document.execCommand('strikeThrough'); break;
+    case 'strikethrough': applyStrike(strikeColor); break;
     case 'link': {
       const range = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
       const url = prompt('URL:', 'https://');
@@ -3418,6 +3504,7 @@ if (cfg.gistId && !cfg.gists) {
 }
 lucide.createIcons();
 refreshCaptureColorPicker();
+refreshStrikeUi();
 
 // ── MODAL RESIZE OBSERVER ──
 (function() {
