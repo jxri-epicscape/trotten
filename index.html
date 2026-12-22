@@ -777,7 +777,7 @@
 <header class="header">
   <span class="header-title" style="display:flex;align-items:center;gap:7px">
     <i data-lucide="shield-cog" style="width:20px;height:20px;color:var(--accent)"></i>
-    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v52</span>
+    Trotten <span style="font-size:11px;font-weight:400;color:var(--muted)">v53</span>
   </span>
 
   <span class="save-status" id="saveStatus"></span>
@@ -1226,26 +1226,26 @@ const LEGACY_COLOR_MAP = {
   '#2ed573': '#6cc08b', '#a855f7': '#9d8cf0',
 };
 
-// Värillinen yliviivaus: ~~{red}teksti~~
-const STRIKE_COLORS = {
-  red:    { name: 'Punainen', hex: '#e5484d' },
-  blue:   { name: 'Sininen',  hex: '#3e8ef7' },
-  green:  { name: 'Vihreä',   hex: '#30a46c' },
-  orange: { name: 'Oranssi',  hex: '#f5a524' },
-};
-const HL_COLORS = {
-  yellow: { name: 'Keltainen', css: 'rgba(250, 204, 21, 0.4)' },
-  green:  { name: 'Vihreä',    css: 'rgba(48, 164, 108, 0.4)' },
-  blue:   { name: 'Sininen',   css: 'rgba(62, 142, 247, 0.4)' },
-  pink:   { name: 'Pinkki',    css: 'rgba(236, 72, 153, 0.4)' },
-};
+// Korostus- ja yliviivausvärit = lappujen värit (COLORS).
+// Markdown: ~~{coral}teksti~~, =={green}teksti== (pelkkä ==teksti== = amber).
+const MARK_KEYS = { '#e0707a': 'coral', '#e0a458': 'amber', '#6cc08b': 'green', '#9d8cf0': 'lilac' };
+// v51–v52 värinimet → lähin lapun väri
+const MARK_ALIAS = { red: 'coral', pink: 'coral', yellow: 'amber', orange: 'amber', blue: 'lilac' };
+const markKey = c => MARK_ALIAS[c] || c;
+const hexA = (hex, a) => `rgba(${parseInt(hex.slice(1,3),16)}, ${parseInt(hex.slice(3,5),16)}, ${parseInt(hex.slice(5,7),16)}, ${a})`;
+const STRIKE_COLORS = {}, HL_COLORS = {};
+COLORS.forEach(c => {
+  const k = MARK_KEYS[c.hex];
+  STRIKE_COLORS[k] = { name: c.name, hex: c.hex };
+  HL_COLORS[k] = { name: c.name, hex: c.hex, css: hexA(c.hex, 0.4) };
+});
 const HL_RE = /==(?:\{(\w+)\})?(?=\S)(.+?)(?<=\S)==/g;
 function hlHtml(c, inner) {
-  const h = HL_COLORS[c] || HL_COLORS.yellow;
+  const h = HL_COLORS[markKey(c)] || HL_COLORS.amber;
   return `<span style="background-color:${h.css};border-radius:2px">${inner}</span>`;
 }
 const STRIKE_RE = /~~(?:\{(\w+)\})?(.+?)~~/g;
-let strikeColor = localStorage.getItem('trotten-strike-color') || 'red';
+let strikeColor = markKey(localStorage.getItem('trotten-strike-color') ?? 'coral');
 if (strikeColor && !STRIKE_COLORS[strikeColor]) strikeColor = '';
 
 const DEFAULT_LABELS = ['zap','cannabis','shapes','lamp-desk'];
@@ -3021,10 +3021,11 @@ function refreshCaptureColorPicker() {
 }
 
 // ── VÄRILLINEN YLIVIIVAUS ──────────────────────────────────────────────────
-// Markdown: ~~teksti~~ (oletus) tai ~~{red}teksti~~ (värillinen).
+// Markdown: ~~teksti~~ (oletus) tai ~~{coral}teksti~~ (värillinen).
 
 
 function strikeHtml(c, inner) {
+  c = markKey(c);
   const sc = STRIKE_COLORS[c];
   return sc
     ? `<s data-c="${c}" style="text-decoration-color:${sc.hex};text-decoration-thickness:2px">${inner}</s>`
@@ -3066,8 +3067,9 @@ function applyStrike(c) {
 // ── KYNÄ: korostus/yliviivaus lennosta ─────────────────────────────────────
 // Kun kynä on päällä, jokainen tekstivalinta editorissa merkitään heti.
 
-let pen = { on: false, kind: 'hl', color: 'yellow' };
+let pen = { on: false, kind: 'hl', color: 'amber' };
 try { Object.assign(pen, JSON.parse(localStorage.getItem('trotten-pen') || '{}'), { on: false }); } catch {}
+pen.color = markKey(pen.color);
 
 let _hlNorm = null;
 function hlKeyOf(bg) {
@@ -3137,7 +3139,7 @@ function refreshStrikeUi() {
   };
   menu.innerHTML =
     '<div class="dd-head">Korostus</div>' +
-    Object.entries(HL_COLORS).map(([k, v]) => item('hl', k, v.name, `background:${v.css.replace('0.4', '1')}`)).join('') +
+    Object.entries(HL_COLORS).map(([k, v]) => item('hl', k, v.name, `background:${v.hex}`)).join('') +
     '<div class="dd-head">Yliviivaus</div>' +
     Object.entries(STRIKE_COLORS).map(([k, v]) => item('strike', k, v.name, `background:${v.hex}`)).join('') +
     item('strike', '', 'Tekstin väri', '') +
@@ -3246,7 +3248,7 @@ function nodeToMd(n) {
     const ital   = tag === 'I' || tag === 'EM' || st.fontStyle === 'italic';
     const strike = tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || (st.textDecoration || '').includes('line-through');
     const hl = hlKeyOf(st.backgroundColor);
-    if (hl) inner = wrapMd(inner, hl === 'yellow' ? '==' : `=={${hl}}`, '==');
+    if (hl) inner = wrapMd(inner, hl === 'amber' ? '==' : `=={${hl}}`, '==');
     if (strike) {
       const sc = STRIKE_COLORS[c.dataset?.c] ? c.dataset.c : '';
       inner = wrapMd(inner, sc ? `~~{${sc}}` : '~~', '~~');
